@@ -56,16 +56,15 @@ class vehiclesDataset(data.Dataset):
             out dims: x, y, log(HAG), z, I, G, B, NDVI, is_ground, hag_clip
         """
         filename = self.paths_files[index]
-        pc = self.prepare_data(filename)
+        pc, _, _ = self.prepare_data(filename)
 
         default_class = 4 # classe Altres
 
         # get labels depending on task
         labels = self.get_labels_segmen(pc, default_class=default_class)
-        # feat 7
-        # pc = torch.cat((pc[:, :2], pc[:, 15:16], pc[:, 2:3], pc[:, 4:5], pc[:, 6:8], pc[:, 9:10], pc[:, 13:15]), dim=1)  
+
         # feat 4  out dims: x, y, log(HAG), I, NDVI, is_ground, hag_clip
-        pc = torch.cat((pc[:, :2], pc[:, 15:16],  pc[:, 4:5], pc[:, 9:10], pc[:, 13:15]), dim=1)  
+        pc = torch.cat((pc[:, :2], pc[:, 14:15],  pc[:, 4:5], pc[:, 9:10], pc[:, 12:14]), dim=1)  
 
         return pc, labels, filename
 
@@ -97,10 +96,9 @@ class vehiclesDataset(data.Dataset):
         9 - ndvi
         10 - hag (already normalized by max HAG)
         11 - point id ix
-        12 - post-filter/sample point index
-        13 - is_ground
-        14 - HAG clipped and normalized by clip value 
-        15 - log(HAG)
+        12 - is_ground
+        13 - HAG clipped and normalized by clip value 
+        14 - log(HAG)
 
         :param point_file: path of file
         Args:
@@ -117,17 +115,18 @@ class vehiclesDataset(data.Dataset):
         """
         sample_pts = self.n_points
         xyz = torch.Tensor()
+        ids = None
 
         with open(point_file, 'rb') as f:
             pc = torch.load(f)
         
         # Get number of unique points in subtile
-        n_unique_points = pc.shape[0]
-        
+        # n_unique_points = pc.shape[0]
+
         # Ensure point cloud has 12 columns, pad with zeros if necessary
-        if pc.shape[1] < 12:
-            pad_size = 12 - pc.shape[1]
-            pc = torch.cat([pc, torch.zeros(pc.shape[0], pad_size, device=pc.device)], dim=1)
+        # if pc.shape[1] < 12:
+        #     pad_size = 12 - pc.shape[1]
+        #     pc = torch.cat([pc, torch.zeros(pc.shape[0], pad_size, device=pc.device)], dim=1)
 
         # store raw xyz
         if self.return_xyz:
@@ -153,8 +152,8 @@ class vehiclesDataset(data.Dataset):
         
         # make sure intensity and color are in range (0,1)
         pc[:, 4] = torch.clamp(pc[:, 4], 0.0, 1.0)  
-        pc[:, 6] = torch.clamp(pc[:, 6], 0.0, 1.0)
-        pc[:, 7] = torch.clamp(pc[:, 7], 0.0, 1.0)
+        # pc[:, 6] = torch.clamp(pc[:, 6], 0.0, 1.0)
+        # pc[:, 7] = torch.clamp(pc[:, 7], 0.0, 1.0)
 
         # clip and normalize by a chosen clip 
         hag = pc[:,10]  # meters (or already scaled); ensure units consistent
@@ -227,15 +226,10 @@ class vehiclesDataset(data.Dataset):
             extra_points = pc[rdm_list, :]
             pc = torch.cat([pc, extra_points], dim=0)
         
-        if train:
-            return pc
-        
-        else:
-            # Capture original point IDs (column 11) before any feature changes.
-            if pc.shape[1] > 11:
-                ids = torch.as_tensor(pc[:, 11].clone(), dtype=torch.int64)
-        
-            return pc, xyz, ids, n_unique_points
+        if not train:
+            ids = pc[:, 11].clone().long()
+
+        return pc, xyz, ids #, n_unique_points
     
 
     def add_noise(self, points, num_points=3000):
@@ -331,7 +325,7 @@ class vehiclesSamplingDataset(vehiclesDataset):
         """
         filename = self.paths_files[index]
 
-        pc, xyz, ids, _ = self.prepare_data(filename, train=False)  
+        pc, xyz, ids = self.prepare_data(filename, train=False)  
 
         default_class = 4
 
@@ -342,7 +336,7 @@ class vehiclesSamplingDataset(vehiclesDataset):
         # pc = torch.cat((pc[:, :2], pc[:, 15:16], pc[:, 2:3], pc[:, 4:5], pc[:, 6:8], pc[:, 9:10], pc[:, 13:15]), dim=1)  
         
         # feat 4  out dims: x, y, log(HAG), I, NDVI, is_ground, hag_clip, z
-        pc = torch.cat((pc[:, :2], pc[:, 15:16],  pc[:, 4:5], pc[:, 9:10], pc[:, 13:15], pc[:, 2:3]), dim=1)  # [n_points, 8]
+        pc = torch.cat((pc[:, :2], pc[:, 14:15],  pc[:, 4:5], pc[:, 9:10], pc[:, 12:14], pc[:, 2:3]), dim=1)  # [n_points, 8]
 
         return pc, labels, filename, ids, xyz
 

@@ -154,7 +154,7 @@ def test(output_dir,
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output_dir', type=str, default='src/results/test_metrics',help='output directory')
-    parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
+    parser.add_argument('--n_workers', type=int, default=0, help='number of workers for the dataloader')
     parser.add_argument('--n_points', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--batch_size', type=int, default=128, help='batch size for testing')
     parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path',
