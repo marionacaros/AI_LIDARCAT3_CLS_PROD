@@ -1240,7 +1240,7 @@ def store_las(array, output_dir, f_name='predictions.las'):
     # Define the output file path
     las.write(os.path.join(output_dir, f_name))
 
-def store_las_vehicles(array, output_dir, f_name='predictions.las'):
+def store_las_vehicles(array, output_dir, f_name='predictions.las',out_class=64):
     """
     Store LAS file
     To open with Terrassolid -> version = "1.2" point_format=3
@@ -1254,7 +1254,7 @@ def store_las_vehicles(array, output_dir, f_name='predictions.las'):
     """
     # Modify class values to standard LAS values
     classes = array[:, 3].astype('int')
-    classes[classes==1]=64 # vehicle class in las format
+    classes[classes==1]=out_class # vehicle class in las format
 
     # Create a new header
     if classes.max() > 31:

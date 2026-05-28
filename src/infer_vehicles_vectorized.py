@@ -170,7 +170,7 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--output_dir', type=str,
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE/infer_LASv14',
                         help='output directory')
     parser.add_argument('--n_workers', type=int, default=0, help='number of workers for the dataloader')
     parser.add_argument('--n_sampled_p', type=int, default=4096, help='number of points per point cloud')
@@ -178,10 +178,10 @@ if __name__ == '__main__':
                         default='src/checkpoints/0526-1134feat4.pth',
                         help='models checkpoint path')
     parser.add_argument('--paths_list_files', type=str,
-                        default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
-                        # default='train_test_files/infer_vehicles_25x25_urbanBuffer30m')
+                        # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
+                        default='train_test_files/infer_vehicles_25x25_urbanBuffer30m')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
-    parser.add_argument('--batch_size', type=int, default=128, help='batch size for testing')
+    parser.add_argument('--batch_size', type=int, default=64, help='batch size for testing')
     
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
@@ -257,7 +257,7 @@ if __name__ == '__main__':
         if xyz_tile is not None:
             # store las
             out_filename = tile + '.las'
-            store_las_vehicles(xyz_tile[:, 1:5], args.output_dir, out_filename)
+            store_las_vehicles(xyz_tile[:, 1:5], args.output_dir, out_filename,out_class=64)
             found_obj=True
 
         # tile name, time, len(test_files), vehicle subtiles, found_obj
