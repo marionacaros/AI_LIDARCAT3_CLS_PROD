@@ -590,7 +590,7 @@ def plot_pc_tensorboard(pc, labels_left, tag, step, classes=5, lim_z=None, title
                         directory='src/runs/figures', labels_right=None,
                         title_left='Targets', title_right='Predictions',
                         writer_tensorboard=None,
-                        is_train=True):
+                        is_train=True, class_names=None):
     if lim_z is None:
         lim_z = [0, 1]
 
@@ -635,6 +635,9 @@ def plot_pc_tensorboard(pc, labels_left, tag, step, classes=5, lim_z=None, title
     newcolors[4:5, :] = np.array([0 / 256, 100 / 256, 10 / 256, 0.8])  # dark green
 
     cmap = ListedColormap(newcolors)
+
+    if class_names is None:
+        class_names = [f'Class {i}' for i in range(classes)]
     
     # Append counts to title (if any)
     if counts_left_str or counts_right_str:
@@ -650,8 +653,15 @@ def plot_pc_tensorboard(pc, labels_left, tag, step, classes=5, lim_z=None, title
         fig = plt.figure()
         ax = plt.axes(projection='3d')
         sc = ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2], c=labels_left, s=1, marker='o', cmap=cmap, vmin=0, vmax=classes)
-        plt.colorbar(sc, fraction=0.02, pad=0.1)
+        # plt.colorbar(sc, fraction=0.02, pad=0.1)
         plt.title(title)
+
+        legend_elements = [
+            Line2D([0], [0], marker='o', color='w', label=class_names[i],
+                   markerfacecolor=newcolors[i], markersize=8)
+            for i in range(min(classes, len(class_names)))
+        ]
+        ax.legend(handles=legend_elements, loc='lower left', bbox_to_anchor=(1.02, 0.0))
     else:
         fig = plt.figure(figsize=(14, 6))
         ax_left = fig.add_subplot(1, 2, 1, projection='3d')
@@ -662,9 +672,16 @@ def plot_pc_tensorboard(pc, labels_left, tag, step, classes=5, lim_z=None, title
         sc_right = ax_right.scatter(pc[:, 0], pc[:, 1], pc[:, 2], c=labels_right, s=1, marker='o', cmap=cmap, vmin=0, vmax=classes)
         ax_right.set_title(title_right)
 
-        fig.colorbar(sc_right, ax=[ax_left, ax_right], fraction=0.02, pad=0.08)
+        # fig.colorbar(sc_right, ax=[ax_left, ax_right], fraction=0.02, pad=0.08)
         if title:
             fig.suptitle(title)
+
+        legend_elements = [
+            Line2D([0], [0], marker='o', color='w', label=class_names[i],
+                   markerfacecolor=newcolors[i], markersize=8)
+            for i in range(min(classes, len(class_names)))
+        ]
+        ax_right.legend(handles=legend_elements, loc='lower left', bbox_to_anchor=(1.02, 0.0))
 
     if model_name:
         directory = directory + '/'+ model_name + '/'

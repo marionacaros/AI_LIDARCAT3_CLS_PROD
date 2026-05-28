@@ -165,7 +165,7 @@ def rm_vehicles_above_threshold(preds, pc, threshold=0.1):
     """Relabel vehicle predictions as Altres when the raw HAG feature exceeds a threshold.
     0.1 corresponds to 5m in hte original scale normalized by max height = 50m."""
 
-    hag = pc[:, -1, :]
+    hag = pc[:, 6, :] # feature HAG clip
     vehicle_mask = preds == 1
     high_hag_mask = hag > threshold
     preds = preds.clone()
@@ -415,7 +415,18 @@ def save_checkpoint(name, epoch, epochs_since_improvement, model, optimizer, acc
     torch.save(state, os.path.join(checkpoint_dir, filename))
 
 
-def resolve_project_path(path):
+
+def precision_recall_for_class(targets, preds, class_id):
+    tp = np.sum((preds == class_id) & (targets == class_id))
+    fp = np.sum((preds == class_id) & (targets != class_id))
+    fn = np.sum((preds != class_id) & (targets == class_id))
+    precision = tp / (tp + fp) if (tp + fp) > 0 else np.nan
+    recall = tp / (tp + fn) if (tp + fn) > 0 else np.nan
+    return precision, recall
+
+
+
+def resolve_project_path(path, PROJECT_ROOT):
     if os.path.isabs(path):
         return path
 
@@ -428,7 +439,6 @@ def resolve_project_path(path):
 
 def load_model(model_checkpoint, n_classes,  n_feat=7, device='cuda'):
     
-    model_checkpoint = resolve_project_path(model_checkpoint)
     checkpoint = torch.load(model_checkpoint)
 
     # model

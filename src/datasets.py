@@ -318,11 +318,11 @@ class vehiclesSamplingDataset(vehiclesDataset):
 
     def __getitem__(self, index):
         """
-        :param index: index of the file
-            input dims: x, y, z, class, I, R, G, NIR, NDVI, HAG, point_ID
+        :param 
+        index: index of the file
 
         :return: 
-        pc: [n_points, dims]  out dims: x, y, log(HAG), z, I, G, B, NDVI,  is_ground, hag_clip 
+        pc: [n_points, dims]  out dims: x, y, log(HAG), I, NDVI, is_ground, hag_clip, z 
         labels: [n_points]
         filename: str
         ids: [n_points]
@@ -331,7 +331,7 @@ class vehiclesSamplingDataset(vehiclesDataset):
         """
         filename = self.paths_files[index]
 
-        pc, xyz, ids, _ = self.prepare_data(filename, train=False)  # pc: [n_points, 14]
+        pc, xyz, ids, _ = self.prepare_data(filename, train=False)  
 
         default_class = 4
 
@@ -339,177 +339,53 @@ class vehiclesSamplingDataset(vehiclesDataset):
         labels = self.get_labels_segmen(pc, default_class=default_class)  # [n_points]
 
         # feat 7
-        pc = torch.cat((pc[:, :2], pc[:, 15:16], pc[:, 2:3], pc[:, 4:5], pc[:, 6:8], pc[:, 9:10], pc[:, 13:15]), dim=1)  
-        # feat 4  out dims: x, y, log(HAG), I, NDVI, is_ground, hag_clip
-        # pc = torch.cat((pc[:, :2], pc[:, 15:16],  pc[:, 4:5], pc[:, 9:10], pc[:, 13:15]), dim=1)  
-
-        # old
-        # pc = torch.cat((pc[:, :2], pc[:, 10:11], pc[:, 2:3], pc[:, 4:5], pc[:, 6:8], pc[:, 9:10], pc[:, 13:15]), dim=1)  # [n_points, 8]
+        # pc = torch.cat((pc[:, :2], pc[:, 15:16], pc[:, 2:3], pc[:, 4:5], pc[:, 6:8], pc[:, 9:10], pc[:, 13:15]), dim=1)  
+        
+        # feat 4  out dims: x, y, log(HAG), I, NDVI, is_ground, hag_clip, z
+        pc = torch.cat((pc[:, :2], pc[:, 15:16],  pc[:, 4:5], pc[:, 9:10], pc[:, 13:15], pc[:, 2:3]), dim=1)  # [n_points, 8]
 
         return pc, labels, filename, ids, xyz
 
 
-    # def prepare_data(self,
-    #                  point_file):
-    #     """
-    #     Out dimensions of point cloud :
-    #     0 - x
-    #     1 - y
-    #     2 - z
-    #     3 - label
-    #     4 - I
-    #     5 - red
-    #     6 - green
-    #     7 - blue
-    #     8 - nir
-    #     9 - ndvi
-    #     10 - hag (height above ground)
-    #     11 - point ID (TODO remove)
-    #     12 - after sampling point ID 
-    #     13 - is_ground
-    #     14 - HAG clipped and normalized by clip value 
-
-    #     :param point_file: path of file
-
-    #     :return: torch tensor [points, dims], xyz, point IDs, n_unique_pts
-    #     """
-    #     xyz = torch.Tensor()
-    #     sample_pts = self.n_points
-
-    #     with open(point_file, 'rb') as f:
-    #         pc = torch.load(f)
-        
-    #     # # Ensure point cloud has 12 columns, pad with zeros if necessary
-    #     # if pc.shape[1] < 12:
-    #     #     pad_size = 12 - pc.shape[1]
-    #     #     pc = torch.cat([pc, torch.zeros(pc.shape[0], pad_size, device=pc.device)], dim=1)
-
-    #     # remove classes
-    #     pc = pc[~torch.isin(pc[:, 3], torch.tensor(self.remove_classes, device=pc.device))]
-
-
-    #     if self.return_xyz:
-    #         xyz = pc[:, :3].clone()
-        
-    #     # Get number of unique points in subtile
-    #     n_unique_points = pc.shape[0]
-
-    #     # normalize x and y between -1 and 1
-    #     pc[:, 0] = 2 * ((pc[:, 0] - pc[:, 0].min()) / (pc[:, 0].max() - pc[:, 0].min())) - 1
-    #     pc[:, 1] = 2 * ((pc[:, 1] - pc[:, 1].min()) / (pc[:, 1].max() - pc[:, 1].min())) - 1
-        
-    #     # local z normalization
-    #     pc[:, 2] = (pc[:, 2] - pc[:, 2].min()) / (pc[:, 2].max() - pc[:, 2].min())
-
-    #     ground_mask = (pc[:, 3] == 2) | (pc[:, 3] == 8) | (pc[:, 3] == 75)
-    #     # add ground as feature
-    #     is_ground = (ground_mask).unsqueeze(1).float()
-    #     pc = torch.cat((pc, is_ground), dim=1)
-
-    #     # make sure intensity and color are in range (0,1)
-    #     pc[:, 4] = torch.clamp(pc[:, 4], 0.0, 1.0)  
-    #     pc[:, 6] = torch.clamp(pc[:, 6], 0.0, 1.0)
-    #     pc[:, 7] = torch.clamp(pc[:, 7], 0.0, 1.0)
-
-    #     # Force pc to float32
-    #     pc = torch.as_tensor(pc).float()
-
-    #     # clip and normalize by a chosen clip 
-    #     hag = pc[:,10]  # meters (or already scaled); ensure units consistent
-    #     HAG_clip = self.hag_clip    # 3-10m to emphasize small objects
-    #     HAG_c = (np.clip(hag, 0.0, HAG_clip) / HAG_clip).unsqueeze(1).float()
-    #     pc = torch.cat((pc, HAG_c), dim=1)
-
-    #     # log scale HAG
-    #     hag = torch.clamp(hag, 0.0, 1.0)
-    #     alpha = float(self.hag_log_alpha) if self.hag_log_alpha is not None else 20.0
-    #     denom = math.log1p(alpha)
-    #     pc[:, 10] = torch.log1p(alpha * hag) / denom
-
-    #     # SAMPLING STRATEGY:
-    #     if self.fixed_num_points and pc.shape[0] > sample_pts:
-    #         # Keep at most 400 ground points (LAS classes 2, 8, 75).
-    #         ground_indices = torch.where(ground_mask)[0]
-    #         if ground_indices.numel() > self.min_ground_points:
-    #             n_excess = pc.shape[0] - sample_pts
-    #             n_ground_to_remove = min(ground_indices.numel() - self.min_ground_points, n_excess)
-    #             remove_ground_indices = ground_indices[torch.randperm(ground_indices.numel())[:n_ground_to_remove]]
-    #             keep_mask = torch.ones(pc.shape[0], dtype=torch.bool, device=pc.device)
-    #             keep_mask[remove_ground_indices] = False
-    #             pc = pc[keep_mask]
-
-    #         # If there are still too many points, remove from top to bottom (highest z first).
-    #         if pc.shape[0] > sample_pts:
-    #             n_excess = pc.shape[0] - sample_pts
-    #             # Exponential sampling on z: high points are more likely to be removed                
-    #             z_vals = pc[:, 2]
-    #             z_min, z_max = 0.08, z_vals.max() # min 4 meters to avoid removing all points in very flat blocks
-    #             z_norm = (z_vals - z_min) / (z_max - z_min + 1e-8)
-    #             alpha_exp = 3.0
-    #             z_weights = torch.exp(alpha_exp * z_norm)
-    #             remove_top_indices = torch.multinomial(z_weights, n_excess, replacement=False)
-    #             keep_mask = torch.ones(pc.shape[0], dtype=torch.bool, device=pc.device)
-    #             keep_mask[remove_top_indices] = False
-    #             pc = pc[keep_mask]
-            
-    #     # Remove small cars 
-    #     mask = (pc[:, 3] == 64)  
-    #     if 0 < mask.sum() < 10:  
-    #         pc = pc[~mask]  # Remove these points from the point cloud
-
-    #     # duplicate points if needed
-    #     if self.fixed_num_points and pc.shape[0] < sample_pts:
-    #         points_needed = sample_pts - pc.shape[0]
-    #         rdm_list = torch.randint(0, pc.shape[0], (points_needed,))
-    #         extra_points = pc[rdm_list, :]
-    #         pc = torch.cat([pc, extra_points], dim=0)
-        
-    #     # Capture original point IDs (column 11) before any feature changes.
-    #     if pc.shape[1] > 11:
-    #         ids = torch.as_tensor(pc[:, 11].clone(), dtype=torch.int64)
-       
-    #     return pc, xyz, ids, n_unique_points
-
-
-    def create_2d_cv_views(self, pc, image_size=256, sample_size=None):
+    # def create_2d_cv_views(self, pc, image_size=256, sample_size=None):
          
-        # normalize axes between 0 and 1
-        pc[:, 0] = (pc[:, 0] +1) / 2
-        pc[:, 1] = (pc[:, 1] +1) / 2
+    #     # normalize axes between 0 and 1
+    #     pc[:, 0] = (pc[:, 0] +1) / 2
+    #     pc[:, 1] = (pc[:, 1] +1) / 2
 
-        # sample pc
-        if sample_size and len(pc) > sample_size:
-            indices = torch.randperm(len(pc))[:sample_size]
-            pc = pc[indices]
+    #     # sample pc
+    #     if sample_size and len(pc) > sample_size:
+    #         indices = torch.randperm(len(pc))[:sample_size]
+    #         pc = pc[indices]
  
-        point_ids = pc[:, 11] # Store point IDs
+    #     point_ids = pc[:, 11] # Store point IDs
 
-        # Prepare coordinate projections
-        coords = torch.stack([
-            pc[:, [0, 1, 2]],  # XY view -> use Z as value
-            pc[:, [0, 2, 1]],  # XZ view -> use Y as value
-            pc[:, [1, 2, 0]]   # YZ view -> use X as value
-        ], dim=0)  # Shape: (3, N, 3)
+    #     # Prepare coordinate projections
+    #     coords = torch.stack([
+    #         pc[:, [0, 1, 2]],  # XY view -> use Z as value
+    #         pc[:, [0, 2, 1]],  # XZ view -> use Y as value
+    #         pc[:, [1, 2, 0]]   # YZ view -> use X as value
+    #     ], dim=0)  # Shape: (3, N, 3)
 
-        views = torch.zeros((3, image_size, image_size), dtype=torch.float32)
+    #     views = torch.zeros((3, image_size, image_size), dtype=torch.float32)
         
-        # Preallocate mapping: [3, N, 3] → for each view: [point_id, x, y]
-        mappings = torch.empty((3, coords.shape[1], 3), dtype=torch.int32)  # [view, N, (id, x, y)]
+    #     # Preallocate mapping: [3, N, 3] → for each view: [point_id, x, y]
+    #     mappings = torch.empty((3, coords.shape[1], 3), dtype=torch.int32)  # [view, N, (id, x, y)]
 
-        for i in range(3):
-            x = ((coords[i, :, 0]) * (image_size - 1)).astype(int)
-            y = (((1 - coords[i, :, 1])) * (image_size  - 1)).astype(int)
-            values = coords[i, :, 2] * 255
+    #     for i in range(3):
+    #         x = ((coords[i, :, 0]) * (image_size - 1)).astype(int)
+    #         y = (((1 - coords[i, :, 1])) * (image_size  - 1)).astype(int)
+    #         values = coords[i, :, 2] * 255
 
-            # # Use torch.maximum to preserve max depth value if overlapping
-            views[i, y, x] = torch.maximum(views[i, y, x], torch.tensor(values, dtype=torch.float32))
+    #         # # Use torch.maximum to preserve max depth value if overlapping
+    #         views[i, y, x] = torch.maximum(views[i, y, x], torch.tensor(values, dtype=torch.float32))
 
-            # Fill mapping tensor
-            mappings[i, :, 0] = point_ids        # point ID
-            mappings[i, :, 1] = x                # x
-            mappings[i, :, 2] = y                # y
+    #         # Fill mapping tensor
+    #         mappings[i, :, 0] = point_ids        # point ID
+    #         mappings[i, :, 1] = x                # x
+    #         mappings[i, :, 2] = y                # y
 
-        return views, mappings  # views: [3, H, W], mappings: [3, N, 3]  
+    #     return views, mappings  # views: [3, H, W], mappings: [3, N, 3]  
 
 
 

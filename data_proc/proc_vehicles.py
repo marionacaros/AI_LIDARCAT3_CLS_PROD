@@ -78,9 +78,13 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, 
-                        default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  help='input directory where LAZ files are stored')
+                        # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
+                        default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
+                        help='input directory where LAZ files are stored')
     parser.add_argument('--out_path', 
-                        default='/dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m_v2',type=str,  help='output directory where processed files are stored')
+                        # default='/dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m_v2',
+                        default='/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m',
+                        type=str,  help='output directory where processed files are stored')
     parser.add_argument('--w_size', type=int, default=25)
     parser.add_argument('--stride', default=5, type=int)
     parser.add_argument('--max_height', type=float, default=50.0)
@@ -94,7 +98,7 @@ def main():
 
     STORE_DOUBLE = True
     OUT_PATH = args.out_path
-    DATASET_NAME = 'TER-VEHICLES' #OUT_PATH.split('/')[-1].split('_')[0]
+    DATASET_NAME = 'INF-VEHICLES' #OUT_PATH.split('/')[-1].split('_')[0]
     W_SIZE = args.w_size
     MAX_H = args.max_height
     MAX_I = args.max_intensity
@@ -134,10 +138,10 @@ def parallel_proc(files_list, num_cpus):
     
     # Save histogram to CSV
     if GET_STATS:
-        save_histogram_csv(results)
+        save_histogram_csv(results, filename=f'points_histogram_filtered_urbanBuffer30m_{DATASET_NAME}')
 
 
-def save_histogram_csv(results):
+def save_histogram_csv(results, filename='points_histogram_filtered_urban_HAG50m'):
     """
     Save histogram of points per block per LAS file to CSV.
     
@@ -148,7 +152,7 @@ def save_histogram_csv(results):
         logging.info("No histogram data to save")
         return
     
-    csv_path = os.path.join('data_proc/out_csv', 'points_histogram_filtered_urban_HAG50m_v2.csv')
+    csv_path = os.path.join('data_proc/out_csv', filename + '.csv')
     
     with open(csv_path, 'w', newline='') as csvfile:
         fieldnames = [

@@ -57,23 +57,18 @@ def test(output_dir,
                                                     drop_last=False,
                                                     pin_memory=True)
 
-    preds_tile = torch.zeros((MAX_ID, 5), dtype=torch.int64)  
     obj_tile = np.empty((0, 4), dtype=np.float64)
     counts = {
         'vehicles': 0,
-        'towers': 0,
-        'windturbines': 0,
-        'uncertain': 0,
-        'sure_pc': 0,
-        'no_voting_8k': 0,
     }
+    ids_all = []
+    preds_all = []
+    xyz_all = []
 
     with torch.no_grad():  # Globally disable gradient computation
         for i, data in enumerate(progressbar(test_dataloader)):
             
             pointcloud, labels_ini, file_name, ids, xyz = data
-            
-            point_ids = ids.cpu().to(torch.int64).view(-1).numpy()
             
             file_name = file_name[0].split('/')[-1].split('.')[0]
 
@@ -102,10 +97,16 @@ def test(output_dir,
             # count points per class in each sub-tile
             points_per_class = preds_1hot.sum(dim=1)
 
-            # Update the preds_tile matrix
-            ids_flat = ids.to(torch.int64).view(-1)
-            preds_1hot_flat = preds_1hot.view(-1, N_CLASSES).cpu()
-            preds_tile.scatter_add_(0, ids_flat.unsqueeze(1).expand(-1, N_CLASSES), preds_1hot_flat)
+            ids_flat = ids.to(torch.int64).view(-1).cpu().numpy()
+            preds_flat = preds.view(-1).cpu().numpy()
+            if torch.is_tensor(xyz):
+                xyz_flat = xyz.view(-1, xyz.shape[-1]).cpu().numpy()
+            else:
+                xyz_flat = xyz.reshape(-1, xyz.shape[-1])
+
+            ids_all.append(ids_flat)
+            preds_all.append(preds_flat)
+            xyz_all.append(xyz_flat[:, :3])
 
 
             # ---------------------------------- end voting loop --------------------------------------------------------
@@ -115,22 +116,27 @@ def test(output_dir,
             # if points_per_class[1] < MIN_PTS_OBJ and points_per_class[2] < MIN_PTS_OBJ and points_per_class[4] < MIN_PTS_OBJ:
                 # continue
 
-            # Get majority class for each point
-            preds_block = torch.argmax(preds_tile[point_ids,:], dim=1).numpy() # [n_points]
-                
-            xyz_block = np.concatenate((xyz[:, :3], np.expand_dims(preds_block, axis=1).astype(float)), axis=1)  # [n_points, 4]
-            
-            # get points of class vehicle
-            xyz_block = xyz_block[xyz_block[:, 3] == 1]
-
-            # store objects points into tensor of tile
-            obj_tile = np.concatenate((obj_tile, xyz_block), axis=0)
-
             del preds, pc
             torch.cuda.empty_cache()
 
             # add objects to counters
             counts['vehicles'] += (points_per_class[:, 1] > MIN_PTS_OBJ).sum().item()
+
+    if ids_all:
+        ids_all = np.concatenate(ids_all)
+        preds_all = np.concatenate(preds_all)
+        xyz_all = np.concatenate(xyz_all, axis=0)
+
+        unique_ids, inverse = np.unique(ids_all, return_inverse=True)
+        first_occurrence = np.unique(ids_all, return_index=True)[1]
+        xyz_unique = xyz_all[first_occurrence]
+
+        pred_votes = np.zeros((len(unique_ids), N_CLASSES), dtype=np.int64)
+        np.add.at(pred_votes, (inverse, preds_all), 1)
+        preds_block = pred_votes.argmax(axis=1)
+
+        xyz_block = np.concatenate((xyz_unique[:, :3], np.expand_dims(preds_block, axis=1).astype(float)), axis=1)
+        obj_tile = xyz_block[xyz_block[:, 3] == 1]
 
     # check if there enough points of target class in the tile
     n_found_points = obj_tile.shape[0]
@@ -157,28 +163,27 @@ def test(output_dir,
 ####################################################### main #######################################################################################################3
 
 if __name__ == '__main__':
-    import cProfile
-    import pstats
+    # import cProfile
+    # import pstats
 
-    profiler = cProfile.Profile()
-    profiler.enable()
+    # profiler = cProfile.Profile()
+    # profiler.enable()
 
     start_time = time.time()
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--output_dir', type=str,
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/SEL300',
                         default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE',
                         help='output directory')
     parser.add_argument('--n_workers', type=int, default=8, help='number of workers for the dataloader')
     parser.add_argument('--n_sampled_p', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--model_checkpoint', type=str,
-                        default='src/checkpoints/0521-1205log20_228.pth',
+                        default='src/checkpoints/0526-1134feat4.pth',
                         help='models checkpoint path')
     parser.add_argument('--paths_list_files', type=str,
                         default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
-    parser.add_argument('--batch_size', type=int, default=12, help='batch size for testing')
+    parser.add_argument('--batch_size', type=int, default=64, help='batch size for testing')
     
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
@@ -190,7 +195,7 @@ if __name__ == '__main__':
 
     # Read data files
     path_list_files = args.paths_list_files
-    path_list_files_abs = resolve_project_path(path_list_files)
+    path_list_files_abs = resolve_project_path(path_list_files, PROJECT_ROOT)
 
     if not os.path.isdir(path_list_files_abs):
         raise FileNotFoundError(
@@ -207,15 +212,14 @@ if __name__ == '__main__':
     logging.info(f'DATASET: {DATASET}')
 
     # load model
-    model_checkpoint_abs = resolve_project_path(args.model_checkpoint)
-    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=7)
+    model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
+    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=4)
     MODEL_NAME = os.path.basename(model_checkpoint_abs).split(':')[0].split('.')[0]
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
 
-    # store in csv file 'a' for appending results of different datasets, w+ to create if not exists
-    output_dir_abs = resolve_project_path(args.output_dir)
+    output_dir_abs = args.output_dir
     logging.info(f'SAMPLED POINTS: {args.n_sampled_p}')
 
     in_path = test_files[0].split('pc_')[0]  # Get the directory path from the first file
@@ -237,7 +241,7 @@ if __name__ == '__main__':
 
     with open(os.path.join(args.output_dir, 'results_counts.csv'), mode='w+', newline='') as file:
                 writer = csv.writer(file)
-                writer.writerow(['tile', 'time', 'points_tower', 'points_lines', 'points_windturbines', 'num_towers_detected', 'num_windturbines_detected'])
+                writer.writerow(['tile', 'time', 'points_vehicles', 'points_buildings', 'points_others', 'num_vehicle_subtiles'])
 
     for i, tile in enumerate(tiles[27+31:]):
         # print(f'--------- TILE: {tile} --------- ')  
@@ -263,21 +267,21 @@ if __name__ == '__main__':
             store_las(xyz_tile, args.output_dir, out_filename)
             found_obj=True
 
-        # tile name, time, len(test_files), counts uncertain, sure_pc, no_voting_8k, found_obj
-        print(f"{tile} {i}/{n_tiles}, proc. time: {round((time.time() - prev_time) / 60, 3)}, num. test files: {len(test_files)}, {counts['uncertain']}, {counts['sure_pc']}, {counts['no_voting_8k']}, found obj: {found_obj}")
+        # tile name, time, len(test_files), vehicle subtiles, found_obj
+        print(f"{tile} {i}/{n_tiles}, proc. time: {round((time.time() - prev_time) / 60, 3)}, num. test files: {len(test_files)}, vehicle subtiles: {counts['vehicles']}, found obj: {found_obj}")
 
         if found_obj:
             # store csv with tile name, time, num. points
             with open(os.path.join(args.output_dir, 'results_counts.csv'), mode='a', newline='') as file:
                 writer = csv.writer(file)
-                writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]),len(xyz_tile[xyz_tile[:,3]==4]), counts['towers'], counts['windturbines']])
+                writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]), len(xyz_tile[xyz_tile[:,3]==4]), counts['vehicles']])
 
     time_min = round((time.time() - start_time) / 60, 3)
     print("--- TOTAL TIME: %s min ---" % str(time_min))
     logging.info(f"--- TOTAL TIME: {time_min} min ---")
 
-    profiler.disable()
-    stats = pstats.Stats(profiler)
-    stats.sort_stats('cumulative').print_stats(20)  # Print top 20 slowest functions
-    stats.dump_stats('log/profile_results.prof')
-    stats.dump_stats('log/profile_results.txt')
+    # profiler.disable()
+    # stats = pstats.Stats(profiler)
+    # stats.sort_stats('cumulative').print_stats(20)  # Print top 20 slowest functions
+    # stats.dump_stats('log/profile_results.prof')
+    # stats.dump_stats('log/profile_results.txt')

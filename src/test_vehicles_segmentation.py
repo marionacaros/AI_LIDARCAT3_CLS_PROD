@@ -33,7 +33,7 @@ def test(output_dir,
          n_points,
          plot_objects=False,
          plot_errors=False,
-         n_pts_obj=[]):
+         n_pts_obj=None):
     """
     Test segmentation with classes:
     0: Terreny (Ground)
@@ -65,18 +65,21 @@ def test(output_dir,
     targets_all = []
     preds_all = []
 
+    if n_pts_obj is None:
+        n_pts_obj = []
+
     with torch.no_grad():
         for i, data in enumerate(progressbar(test_dataloader, )):
 
-            pointcloud, targets, file_name, ids, _ = data  # [batch, 4096, 11], [batch, 4096], [batch], [batch, 4096]
+            pointcloud, targets, file_name, ids, _ = data  # [batch, 4096, 8], [batch, 4096], [batch], [batch, 4096]
             point_ids = ids.cpu().to(torch.int64).view(-1).numpy()
             targets_flat = targets.view(-1).cpu().numpy()
 
             file_name = file_name[0].split('/')[-1].split('.')[0]  # pc_B23_ETehpt421601_w212
             # tile = file_name.split('_')[-2]
 
-            pc = pointcloud.to(DEVICE)  
-            pc = pc.transpose(2, 1) # [batch, 4096, 11] -> [batch, 11, 4096]
+            pc = pointcloud[:,:,:-1].to(DEVICE)  # z is not used for prediction
+            pc = pc.transpose(2, 1) # [batch, 4096, 8] -> [batch, 8, 4096]
 
             # get logits from model
             preds, _ = model(pc)  # [batch, n_points,  n_class]
@@ -86,12 +89,16 @@ def test(output_dir,
             preds = F.softmax(preds, dim=class_dim).argmax(dim=class_dim)  # [batch, n_points]
 
             # ----------------- postprocessing functions -----------------------------------
-            preds = apply_ground_postprocess(preds, pc, feature_index=8)  # feature_index=8 corresponds to is_ground in the input features
+            preds = apply_ground_postprocess(preds, pc, feature_index=5)  # feature_index=5 corresponds to is_ground in the input features
 
             preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_OBJ)
 
             preds = rm_vehicles_above_threshold(preds, pc, threshold=0.08)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------
+
+            # preds_1hot = torch.nn.functional.one_hot(preds, num_classes=N_CLASSES).to(torch.int64)
+            # points_per_class = preds_1hot.sum(dim=1).cpu().numpy()
+            # n_pts_obj.extend(points_per_class[:, 1].tolist())  # Count points predicted as vehicles (class 1) and add to n_pts_obj list
 
             point_ids_all.append(point_ids)
             targets_all.append(targets_flat)
@@ -104,7 +111,7 @@ def test(output_dir,
                 # Use first cloud predictions directly (we only plot the first cloud)
                 preds_plot = preds_cpu[0]
 
-                xyz = torch.concat([pointcloud[:, :, :2], pointcloud[:, :, 3:4]], dim=2)
+                xyz = torch.concat([pointcloud[:, :, :2], pointcloud[:, :, 7:8]], dim=2)
                 xyz = xyz[0,:,:] 
 
                 plot_pc_tensorboard(xyz,
@@ -112,8 +119,9 @@ def test(output_dir,
                                     tag=file_name + '_preds', 
                                     step=0,
                                     classes=N_CLASSES, 
-                                    model_name= '0521-1205xyz', #MODEL_NAME,
-                                    directory=os.path.join(output_dir, 'plots/preds'),
+                                    class_names=['0) Terreny', '1) Vehicles', '2) Edificis_damunt', '3) Façanes', '4) Altres'],
+                                    model_name= MODEL_NAME,
+                                    directory=os.path.join(output_dir, 'plots'),
                                     labels_right=preds_plot,
                                     title_left='Targets', 
                                     title_right='Predictions',
@@ -148,13 +156,16 @@ if __name__ == '__main__':
     parser.add_argument('--output_dir', type=str, default='src/results/test_metrics',help='output directory')
     parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
     parser.add_argument('--n_points', type=int, default=4096, help='number of points per point cloud')
-    parser.add_argument('--batch_size', type=int, default=12, help='batch size for testing')
+    parser.add_argument('--batch_size', type=int, default=128, help='batch size for testing')
     parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path',
                         # default='src/checkpoints/best/0518-1228log20_202.pth', )
-                        default='src/checkpoints/0521-1205log20_228.pth')
+                        # default='src/checkpoints/0521-1205log20_228.pth')
+                        default='src/checkpoints/0526-1134feat4.pth')
+                        # default='src/checkpoints/0526-1126feat7.pth')
     parser.add_argument('--paths_list_files', type=str,
                         default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
+    parser.add_argument('--plot_objects', action='store_false', help='Whether to plot objects in TensorBoard')
 
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
@@ -169,7 +180,7 @@ if __name__ == '__main__':
 
     # Read data files
     path_list_files = args.paths_list_files
-    path_list_files_abs = resolve_project_path(path_list_files)
+    path_list_files_abs = resolve_project_path(path_list_files, PROJECT_ROOT)
 
     if not os.path.isdir(path_list_files_abs):
         raise FileNotFoundError(
@@ -186,20 +197,20 @@ if __name__ == '__main__':
     logging.info(f'DATASET: {DATASET}')
 
     # load model
-    model_checkpoint_abs = resolve_project_path(args.model_checkpoint)
-    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=7)
+    model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
+    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=4, device=DEVICE)
     MODEL_NAME = os.path.basename(model_checkpoint_abs).split(':')[0].split('.')[0]
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
 
+    output_dir_abs = args.output_dir
     # store in csv file 'a' for appending results of different datasets, w+ to create if not exists
-    output_dir_abs = resolve_project_path(args.output_dir)
-
     with open(os.path.join(output_dir_abs, 'IoU-results-vehicles-%s.csv' % MODEL_NAME), 'a') as fid: 
         writer = csv.writer(fid)
         # Write the header for the CSV file
-        writer.writerow(["Tile", "Terreny IoU", "Vehicles IoU", "Edificis_damunt IoU", "Façanes IoU", "Altres IoU", "Mean IoU"])
+        writer.writerow(["Tile", "Terreny IoU", "Vehicles IoU", "Edificis_damunt IoU", "Façanes IoU", "Altres IoU", "Mean IoU",
+                 "Vehicles Precision", "Vehicles Recall"])
     
         in_path = test_files[0].split('pc_')[0]  # Get the directory path from the first file
 
@@ -229,8 +240,7 @@ if __name__ == '__main__':
                                                                 args.batch_size,
                                                                 test_files,
                                                                 args.n_points,
-                                                                plot_objects=False,
-                                                                plot_errors=False,
+                                                                plot_objects=args.plot_objects,
                                                                 n_pts_obj=n_pts_vehicle
                                                                 )
             if len(n_data)== 0:
@@ -263,8 +273,14 @@ if __name__ == '__main__':
             mean_iou = np.nanmean(iou_arr)
             logging.info(f"Tile {tile} IoUs: {iou}, Mean IoU: {mean_iou}")
 
+            veh_precision, veh_recall = precision_recall_for_class(targets_arr, preds_arr, 1)
+            veh_precision = veh_precision * 100 if not np.isnan(veh_precision) else veh_precision
+            veh_recall = veh_recall * 100 if not np.isnan(veh_recall) else veh_recall
+            logging.info(f"Tile {tile} Vehicles precision: {veh_precision}, recall: {veh_recall}")
+
             # Write the IoU results for this tile into the CSV
-            writer.writerow([tile, iou['terreny'], iou['vehicles'], iou['edificis_damunt'], iou['facades'], iou['altres'], mean_iou])
+            writer.writerow([tile, iou['terreny'], iou['vehicles'], iou['edificis_damunt'], iou['facades'], iou['altres'], mean_iou,
+                             veh_precision, veh_recall])
 
         # confusion matrix computed on the whole dataset (all tiles)
         if targets_global.size:
@@ -280,6 +296,11 @@ if __name__ == '__main__':
             print(f'confusion matrix: \n{cm}\n')
             with open(os.path.join(args.output_dir, 'confusion_matrix_' + dataset + '.txt'), 'w') as filehandle:
                 json.dump(cm.tolist(), filehandle)
+
+            global_prec, global_rec = precision_recall_for_class(targets_global, preds_global, 1)
+            global_prec = global_prec * 100 if not np.isnan(global_prec) else global_prec
+            global_rec = global_rec * 100 if not np.isnan(global_rec) else global_rec
+            logging.info(f"Global vehicles precision: {global_prec}, recall: {global_rec}")
         else:
             logging.warning('No predictions collected; confusion matrix not written.')
 
