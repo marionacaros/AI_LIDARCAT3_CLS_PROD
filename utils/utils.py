@@ -1222,8 +1222,46 @@ def store_las(array, output_dir, f_name='predictions.las'):
     classes[classes==2]=14
     classes[classes==4]=18
 
+    if classes.max() > 31:
+        header = laspy.LasHeader(point_format=6, version="1.4")
+    else:
+        header = laspy.LasHeader(point_format=3, version="1.2")
+
+    header.offsets = np.min(array[:, :3], axis=0)
+    header.scales = np.array([0.001, 0.001, 0.001]) # Scale to preserve 3 decimal places
+    
+    # Create a Las
+    las = laspy.LasData(header)
+    las.x = array[:, 0] 
+    las.y = array[:, 1] 
+    las.z = array[:, 2] 
+    las.classification = classes
+
+    # Define the output file path
+    las.write(os.path.join(output_dir, f_name))
+
+def store_las_vehicles(array, output_dir, f_name='predictions.las'):
+    """
+    Store LAS file
+    To open with Terrassolid -> version = "1.2" point_format=3
+
+    :param array: points of tile with predicted classes, atributes: id, x, y, z, class
+    :param output_dir: path to store las file
+    :param f_name: name of file
+    :return: None
+
+    ***DO NOT CHANGE THIS CODE TO STORE POINTS CORRECTLY!***
+    """
+    # Modify class values to standard LAS values
+    classes = array[:, 3].astype('int')
+    classes[classes==1]=64 # vehicle class in las format
+
     # Create a new header
-    header = laspy.LasHeader(point_format=3, version="1.2")
+    if classes.max() > 31:
+        header = laspy.LasHeader(point_format=6, version="1.4")
+    else:
+        header = laspy.LasHeader(point_format=3, version="1.2")
+    
     header.offsets = np.min(array[:, :3], axis=0)
     header.scales = np.array([0.001, 0.001, 0.001]) # Scale to preserve 3 decimal places
     

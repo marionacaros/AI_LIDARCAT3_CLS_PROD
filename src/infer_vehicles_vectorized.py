@@ -11,11 +11,9 @@ PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
 sys.path.insert(0, PROJECT_ROOT)
 
 from src.datasets import vehiclesSamplingDataset
-from src.models.pointnet2_sem_seg import PointNet2
 from utils.utils import *
 from utils.utils_plot import *
 from utils.get_metrics import *
-from prettytable import PrettyTable
 import torch.nn.functional as F
 from src.config import *
 import csv
@@ -23,7 +21,7 @@ import csv
 torch.multiprocessing.set_sharing_strategy('file_system')
 
 
-def test(output_dir,
+def infer(output_dir,
          number_of_workers,
          model,
          batch_size,
@@ -44,7 +42,7 @@ def test(output_dir,
                                             n_points=n_points,
                                             files=list_files,
                                             fixed_num_points=True,
-                                            return_coord=False,
+                                            return_coord=True,
                                             remove_classes=[], # ADD CLASSES TO REMOVE
                                             max_id = MAX_ID,
                                             hag_log_alpha=HAG_LOG_ALPHA,)
@@ -57,7 +55,7 @@ def test(output_dir,
                                                     drop_last=False,
                                                     pin_memory=True)
 
-    obj_tile = np.empty((0, 4), dtype=np.float64)
+    obj_tile = np.empty((0, 5), dtype=np.float64)
     counts = {
         'vehicles': 0,
     }
@@ -72,8 +70,7 @@ def test(output_dir,
             
             file_name = file_name[0].split('/')[-1].split('.')[0]
 
-            pc = pointcloud.to(device)
-            dims = pc.shape[2]
+            pc = pointcloud[:,:,:-1].to(device) # we leave z out
             pc = pc.transpose(2, 1) # [batch, 4096, 11] -> [batch, 11, 4096]
             
             # get logits from model
@@ -84,7 +81,7 @@ def test(output_dir,
             preds = F.softmax(preds, dim=class_dim).argmax(dim=class_dim)  # [batch, n_points]
 
             # ----------------- postprocessing functions -----------------------------------
-            preds = apply_ground_postprocess(preds, pc, feature_index=8)  # feature_index=8 corresponds to is_ground in the input features
+            preds = apply_ground_postprocess(preds, pc, feature_index=5)  # feature_index=5 corresponds to is_ground in the input features
 
             preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_OBJ)
 
@@ -109,9 +106,6 @@ def test(output_dir,
             xyz_all.append(xyz_flat[:, :3])
 
 
-            # ---------------------------------- end voting loop --------------------------------------------------------
-            # For each sub-tile:
-
             #TODO If no target object is found in any sample of batch skip
             # if points_per_class[1] < MIN_PTS_OBJ and points_per_class[2] < MIN_PTS_OBJ and points_per_class[4] < MIN_PTS_OBJ:
                 # continue
@@ -135,8 +129,11 @@ def test(output_dir,
         np.add.at(pred_votes, (inverse, preds_all), 1)
         preds_block = pred_votes.argmax(axis=1)
 
-        xyz_block = np.concatenate((xyz_unique[:, :3], np.expand_dims(preds_block, axis=1).astype(float)), axis=1)
-        obj_tile = xyz_block[xyz_block[:, 3] == 1]
+        xyz_block = np.concatenate(
+            (unique_ids[:, np.newaxis], xyz_unique[:, :3], np.expand_dims(preds_block, axis=1).astype(float)),
+            axis=1,
+        )
+        obj_tile = xyz_block[xyz_block[:, 4] == 1]
 
     # check if there enough points of target class in the tile
     n_found_points = obj_tile.shape[0]
@@ -181,10 +178,10 @@ if __name__ == '__main__':
                         default='src/checkpoints/0526-1134feat4.pth',
                         help='models checkpoint path')
     parser.add_argument('--paths_list_files', type=str,
-                        # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
-                        default='train_test_files/infer_vehicles_25x25_urbanBuffer30m')
+                        default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
+                        # default='train_test_files/infer_vehicles_25x25_urbanBuffer30m')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
-    parser.add_argument('--batch_size', type=int, default=2, help='batch size for testing')
+    parser.add_argument('--batch_size', type=int, default=128, help='batch size for testing')
     
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
@@ -198,16 +195,12 @@ if __name__ == '__main__':
     path_list_files = args.paths_list_files
     path_list_files_abs = resolve_project_path(path_list_files, PROJECT_ROOT)
 
-    if not os.path.isdir(path_list_files_abs):
-        raise FileNotFoundError(
-            f"Split directory not found: {path_list_files_abs}. "
-            f"Original argument: {path_list_files}. cwd: {os.getcwd()}"
-        )
     test_files_path = os.path.join(path_list_files_abs, 'test_files.txt')
     
     with open(test_files_path, 'r') as f:
         test_files = f.read().splitlines()
         # /dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m/pc_TER-VEHICLES_438656_ICGC_w3737.pt
+        # '/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m/pc_INF-VEHICLES_L3v1ETOHca423578_w396.pt'
     
     DATASET = 'VEHICLES'
     logging.info(f'DATASET: {DATASET}')
@@ -221,12 +214,11 @@ if __name__ == '__main__':
         os.makedirs(args.output_dir)
 
     output_dir_abs = args.output_dir
-    logging.info(f'SAMPLED POINTS: {args.n_sampled_p}')
 
     in_path = test_files[0].split('pc_')[0]  # Get the directory path from the first file
 
     # list of tiles
-    tiles = list(set([path_f.split('_')[-3].split('.')[0] for path_f in test_files]))
+    tiles = list(set([path_f.split('/')[-1].split('_')[2] for path_f in test_files]))
     logging.info(f"Number of tiles: {len(tiles)}")
     tiles.sort()
 
@@ -244,18 +236,18 @@ if __name__ == '__main__':
                 writer = csv.writer(file)
                 writer.writerow(['tile', 'time', 'points_vehicles', 'points_buildings', 'points_others', 'num_vehicle_subtiles'])
 
-    for i, tile in enumerate(tiles[27+31:]):
-        # print(f'--------- TILE: {tile} --------- ')  
+    for i, tile in enumerate(tiles):
+        print(f'--------- TILE: {tile} --------- ')  
         prev_time = time.time()
         found_obj = False
         test_files = glob.glob(os.path.join(in_path, '*' + tile + '*.pt'))
 
         # infer class predictions
-        xyz_tile, counts = test(args.output_dir,
+        xyz_tile, counts = infer(args.output_dir,
                                 args.n_workers,
                                 model,
                                 batch_size=args.batch_size,
-                                test_files=test_files,
+                                list_files=test_files,
                                 n_points=args.n_sampled_p,
                                 store=True,
                                 plot_objects=False,
@@ -265,17 +257,17 @@ if __name__ == '__main__':
         if xyz_tile is not None:
             # store las
             out_filename = tile + '.las'
-            store_las(xyz_tile, args.output_dir, out_filename)
+            store_las_vehicles(xyz_tile[:, 1:5], args.output_dir, out_filename)
             found_obj=True
 
         # tile name, time, len(test_files), vehicle subtiles, found_obj
-        print(f"{tile} {i}/{n_tiles}, proc. time: {round((time.time() - prev_time) / 60, 3)}, num. test files: {len(test_files)}, vehicle subtiles: {counts['vehicles']}, found obj: {found_obj}")
+        print(f"{tile} {i+1}/{n_tiles}, proc. time: {round((time.time() - prev_time) / 60, 3)}, num. test files: {len(test_files)}, vehicle subtiles: {counts['vehicles']}, found obj: {found_obj}")
 
         if found_obj:
             # store csv with tile name, time, num. points
             with open(os.path.join(args.output_dir, 'results_counts.csv'), mode='a', newline='') as file:
                 writer = csv.writer(file)
-                writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]), len(xyz_tile[xyz_tile[:,3]==4]), counts['vehicles']])
+                writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,4]==1]), len(xyz_tile[xyz_tile[:,4]==2]), len(xyz_tile[xyz_tile[:,4]==4]), counts['vehicles']])
 
     time_min = round((time.time() - start_time) / 60, 3)
     print("--- TOTAL TIME: %s min ---" % str(time_min))

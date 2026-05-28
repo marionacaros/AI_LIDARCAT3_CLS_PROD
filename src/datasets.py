@@ -81,7 +81,8 @@ class vehiclesDataset(data.Dataset):
 
     def prepare_data(self,
                      point_file,
-                     train=True):
+                     train=True,
+                     return_xyz=False):
         """
         Out dimensions of point cloud :
         0 - x
@@ -115,28 +116,26 @@ class vehiclesDataset(data.Dataset):
         """
         sample_pts = self.n_points
         xyz = torch.Tensor()
-        ids = None
+        ids = torch.Tensor()
 
         with open(point_file, 'rb') as f:
             pc = torch.load(f)
+
+        if not train:
+            xyz_raw = pc[:, :3].clone()
+            ids_raw = pc[:, 11].clone()
+
+        pc = pc.to(torch.float32) # float32 es carrega les coordenades
         
         # Get number of unique points in subtile
         # n_unique_points = pc.shape[0]
 
-        # Ensure point cloud has 12 columns, pad with zeros if necessary
-        # if pc.shape[1] < 12:
-        #     pad_size = 12 - pc.shape[1]
-        #     pc = torch.cat([pc, torch.zeros(pc.shape[0], pad_size, device=pc.device)], dim=1)
-
-        # store raw xyz
-        if self.return_xyz:
-            xyz = pc[:, :3].copy()
-
-        pc = pc.to(torch.float32) # float32 es carrega les coordenades
-        
         # Filter classes
         mask = ~torch.isin(pc[:, 3], torch.tensor(self.remove_classes, device=pc.device))
         pc = pc[mask]
+        if not train:
+            xyz_raw = xyz_raw[mask]
+            ids_raw = ids_raw[mask]
 
         # normalize axes between -1 and 1
         pc[:, 0] = 2 * ((pc[:, 0] - pc[:, 0].min()) / (pc[:, 0].max() - pc[:, 0].min())) - 1
@@ -178,6 +177,9 @@ class vehiclesDataset(data.Dataset):
                 keep_mask = torch.ones(pc.shape[0], dtype=torch.bool, device=pc.device)
                 keep_mask[remove_ground_indices] = False
                 pc = pc[keep_mask]
+                if not train:
+                    xyz_raw = xyz_raw[keep_mask]
+                    ids_raw = ids_raw[keep_mask]
 
             # If there are still too many points, remove from top to bottom (highest z first).
             if pc.shape[0] > sample_pts:
@@ -212,12 +214,18 @@ class vehiclesDataset(data.Dataset):
                 keep_mask = torch.ones(pc.shape[0], dtype=torch.bool, device=pc.device)
                 keep_mask[remove_top_indices] = False
                 pc = pc[keep_mask]
+                if not train:
+                    xyz_raw = xyz_raw[keep_mask]
+                    ids_raw = ids_raw[keep_mask]
 
         if train:
             # Remove small cars 
             mask = (pc[:, 3] == 64)  
             if 0 < mask.sum() < 10:  
                 pc = pc[~mask]  # Remove these points from the point cloud
+                if not train:
+                    xyz_raw = xyz_raw[~mask]
+                    ids_raw = ids_raw[~mask]
 
         # duplicate points if needed
         if self.fixed_num_points and pc.shape[0] < sample_pts:
@@ -225,11 +233,10 @@ class vehiclesDataset(data.Dataset):
             rdm_list = torch.randint(0, pc.shape[0], (points_needed,))
             extra_points = pc[rdm_list, :]
             pc = torch.cat([pc, extra_points], dim=0)
-        
-        if not train:
-            ids = pc[:, 11].clone().long()
+            xyz_raw = torch.cat([xyz_raw, xyz_raw[rdm_list]], dim=0)
+            ids_raw = torch.cat([ids_raw, ids_raw[rdm_list]], dim=0)
 
-        return pc, xyz, ids #, n_unique_points
+        return pc, xyz_raw, ids_raw.long() #, n_unique_points
     
 
     def add_noise(self, points, num_points=3000):
@@ -325,8 +332,8 @@ class vehiclesSamplingDataset(vehiclesDataset):
         """
         filename = self.paths_files[index]
 
-        pc, xyz, ids = self.prepare_data(filename, train=False)  
-
+        pc, xyz, ids = self.prepare_data(filename, train=False, return_xyz=self.return_xyz)
+        
         default_class = 4
 
         # get labels depending on num classes and dataset
