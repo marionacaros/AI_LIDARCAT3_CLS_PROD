@@ -1,5 +1,5 @@
-import argparse
 import torch
+import argparse
 import torch.optim as optim
 import time
 from torch.utils.tensorboard import SummaryWriter
@@ -7,9 +7,9 @@ import logging
 import datetime
 # from prettytable import PrettyTable
 import random
-import os
 import sys
 import wandb
+import os
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
@@ -17,9 +17,8 @@ sys.path.insert(0, PROJECT_ROOT)
 
 torch.multiprocessing.set_sharing_strategy('file_system')
 
-from src.datasets import vehiclesDataset
+from src.datasets import CAT3Dataset
 from src.models.pointnet2_sem_seg import *
-# from src.models.pointnet2_vehicles import *
 from src.config import *
 from utils.utils import *
 from utils.get_metrics import *
@@ -33,7 +32,7 @@ logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
 
 def train(
         path_list_files,
-        n_sampled,
+        n_points,
         batch_size,
         epochs,
         learning_rate,
@@ -44,6 +43,14 @@ def train(
     start_time = time.time()
 
     logging.info(f"Device: {device}")
+
+    # Tensorboard location and plot names
+    now = datetime.datetime.now()
+    location = 'src/runs/prod/'
+    NAME = now.strftime("%m%d-%H%M") + '_towB256' 
+    writer_train = SummaryWriter(location + NAME + '_train')
+    writer_val = SummaryWriter(location + NAME + '_val')
+    logging.info(f"Tensorboard runs: {writer_train.get_logdir()}")
 
     # Resolve split list path from project root so execution does not depend on cwd.
     if os.path.isabs(path_list_files):
@@ -57,31 +64,23 @@ def train(
             f"Original argument: {path_list_files}. cwd: {os.getcwd()}"
         )
 
-    # Tensorboard location and plot names
-    now = datetime.datetime.now()
-    location = 'src/runs/vehicles/'
-    NAME = now.strftime("%m%d-%H%M") + 'feat' + str(N_FEATURES)  #path_list_files.split('_')[-1]
-    writer_train = SummaryWriter(location + NAME + '_train')
-    writer_val = SummaryWriter(location + NAME + '_val')
-    logging.info(f"Tensorboard runs: {writer_train.get_logdir()}")
-
     # Initialize Weights & Biases
     wandb.init(
-        project="lidarcat3-vehicles",
+        project="lidarcat3-towers",
         name=NAME,
         config={
             # Training hyperparameters
             "batch_size": batch_size,
             "epochs": epochs,
             "learning_rate": learning_rate,
-            "number_of_points": n_sampled,
+            "number_of_points": n_points,
             "number_of_workers": number_of_workers,
             "device": device,
             "paths_list_files": path_list_files_abs,
             "model_checkpoint": model_checkpoint,
             # Config parameters
             "n_classes": N_CLASSES,
-            "n_features": N_FEATURES,
+            "n_features": N_FEATURES_TOWERS,
             "color_dropout": COLOR_DROPOUT,
             "weighing_method": WEIGHING_METHOD,
             # Optimizer settings
@@ -109,24 +108,30 @@ def train(
     print(f'len train files: {len(train_files)}')
     print(f'len val files: {len(val_files)}')
 
+    random.shuffle(train_files)
+
     # Initialize datasets
-    train_dataset = vehiclesDataset(
+    train_dataset = CAT3Dataset(
                                 task='segmentation',
-                                number_of_points=n_sampled,
-                                files=train_files,
+                                number_of_points=n_points,
+                                files=train_files, 
                                 fixed_num_points=True,
                                 use_z=True,
-                                remove_classes=[],
-                                hag_log_alpha=HAG_LOG_ALPHA
+                                check_files=False,
+                                is_train=True,
+                                remove_classes=[6, 76, 77, 135], # taulat, façanes, soroll
+                                sample_below2m=False
                                 )
-    val_dataset = vehiclesDataset(
+    val_dataset = CAT3Dataset(
                                 task='segmentation',
-                                number_of_points=n_sampled,
+                                number_of_points=n_points,
                                 files=val_files,
                                 fixed_num_points=True,
                                 use_z=True,
-                                remove_classes=[],
-                                hag_log_alpha=HAG_LOG_ALPHA
+                                is_train=False,
+                                remove_classes=[6, 76, 77, 135],
+                                check_files=False,
+                                sample_below2m=False
                                 )
 
 
@@ -135,48 +140,60 @@ def train(
     logging.info(f'Task: {train_dataset.task}')
 
     # Datalaoders
+    use_cuda = device.startswith('cuda')
     train_dataloader = torch.utils.data.DataLoader(train_dataset,
                                                    batch_size=batch_size,
                                                    shuffle=True,
                                                    num_workers=number_of_workers,
-                                                   drop_last=True)
+                                                   drop_last=True,
+                                                   pin_memory=use_cuda,
+                                                   persistent_workers=number_of_workers > 0)
     val_dataloader = torch.utils.data.DataLoader(val_dataset,
                                                  batch_size=batch_size,
-                                                 shuffle=True,
+                                                 shuffle=False,
                                                  num_workers=number_of_workers,
-                                                 drop_last=True)
+                                                 drop_last=True,
+                                                 pin_memory=use_cuda,
+                                                 persistent_workers=number_of_workers > 0)
     # models
-    pointnet = PointNet2(num_classes=N_CLASSES, num_feat=N_FEATURES)
+    pointnet = PointNet2(num_classes=N_CLASSES, num_feat=N_FEATURES_TOWERS)
     pointnet.to(device)
     pointnet = pointnet.apply(weights_init)
     pointnet = pointnet.apply(inplace_relu)
 
-    # optimizer
+    # print models and parameters
+    # table = PrettyTable(["Modules", "Parameters"])
+    # total_params = 0
+    # for name, parameter in pointnet.named_parameters():
+    #     if not parameter.requires_grad: continue
+    #     params = parameter.numel()
+    #     table.add_row([name, params])
+    #     total_params += params
+    # print(table)
+    # logging.info(f"Total Trainable Params: {total_params}")
+
+    # optimizer AdamW
     # optimizer = optim.AdamW(pointnet.parameters(), lr=learning_rate, betas=(0.9, 0.999),
-                            # eps=1e-08, weight_decay=1e-4)
+    #                         eps=1e-08, weight_decay=1e-4)
     optimizer = optim.Adam(pointnet.parameters(), lr=learning_rate, betas=(0.9, 0.999),
-                           eps=1e-08,weight_decay=1e-4)
-    # classes
-    # 0  Terreny
-    # 1  Vehicles
-    # 2  Edificis_damunt
-    # 3  Façanes
-    # 4  Altres
+                           eps=1e-08,
+                           weight_decay=1e-4)
+
+    # c_weights = None
+    # c_weights = [0.17182158, 0.2429924,  0.2429924,  0.09920123, 0.2429924 ]
+    c_weights = [0.1, 0.2,  0.2,  0.1, 0.1]
+    c_weights = torch.tensor(c_weights).float().to(device)
+
+    # samples x class for weight computation
+    # c_weights = get_weights4class(WEIGHING_METHOD,
+    #                               n_classes=N_CLASSES,
+    #                               samples_per_cls=SAMPLES_X_CLASS_CAT3,
+    #                               beta=0.999).to(device)
+    print(f'Weights: {c_weights}')
 
     # loss
-    c_weights = torch.tensor([0.5, 3, 1, 1, 1]).float().to(device)
-    ignore_class = -1
-    ls = 0.0
-    loss_f = torch.nn.CrossEntropyLoss(weight=c_weights, reduction='mean', ignore_index=ignore_class, label_smoothing=ls)
-    # loss_f = FocalLoss(gamma=2.0, weight=c_weights, ignore_index=ignore_class, reduction='mean')
-
-    wandb.config.update({
-        "loss_weights": c_weights.cpu().tolist(),
-        "loss_function": "CrossEntropyLoss",
-        "label_smoothing": ls,
-        "ignore_index": ignore_class,
-    })
-
+    LS = 0.0
+    ce_loss = torch.nn.CrossEntropyLoss(weight=c_weights, reduction='mean', ignore_index=-1, label_smoothing=LS)
 
     if model_checkpoint:
         print('Loading checkpoint')
@@ -195,6 +212,9 @@ def train(
 
     # schedulers
     scheduler_cosine = optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs-10)  
+    # scheduler_multistep = optim.lr_scheduler.MultiStepLR(optimizer,
+    #                                  milestones=[10, 20, 100, 200],  # List of epoch indices
+    #                                  gamma=0.1)  # Multiplicative factor of learning rate decay
 
     best_vloss = 1_000_000.
     epochs_since_improvement = 0
@@ -205,36 +225,37 @@ def train(
         epoch_val_loss = []
         epoch_val_acc = []
         iou = {
-            'Terreny_train': [],
-            'Terreny_val': [],
-            'Vehicles_train': [],
-            'Vehicles_val': [],
-            'Edificis_damunt_train': [],
-            'Edificis_damunt_val': [],
-            'Façanes_train': [],
-            'Façanes_val': [],
-            'Altres_train': [],
-            'Altres_val': [],
+            'tower_train': [],
+            'tower_val': [],
+            'building_train': [],
+            'building_val': [],
+            'ground_train': [],
+            'ground_val': [],
+            'wires_train': [],
+            'wires_val': [],
+            'turbine_train': [],
+            'turbine_val': [],
+            'surr_train': [],
+            'surr_val': [],
             'mean_iou_train': [],
             'mean_iou_val': [],
         }
 
         # --------------------------------------------- train loop ---------------------------------------------
         for data in train_dataloader:
-            metrics, targets, preds = train_loop(data, optimizer, loss_f, pointnet, writer_train,
+            metrics, targets, preds = train_loop(data, optimizer, ce_loss, pointnet, writer_train,
                                                  True, epoch, device=device, model_name=NAME)
             targets = targets.view(-1)
             preds = preds.view(-1)
-            
             # compute metrics
             metrics = get_accuracy(preds, targets, metrics)
 
             # Segmentation labels:
-            iou['Terreny_train'].append(get_iou_obj(targets, preds, 0))
-            iou['Vehicles_train'].append(get_iou_obj(targets, preds, 1))
-            iou['Edificis_damunt_train'].append(get_iou_obj(targets, preds, 2))
-            iou['Façanes_train'].append(get_iou_obj(targets, preds, 3))
-            iou['Altres_train'].append(get_iou_obj(targets, preds, 4))
+            iou['ground_train'].append(get_iou_obj(targets, preds, 0))
+            iou['tower_train'].append(get_iou_obj(targets, preds, 1))
+            iou['wires_train'].append(get_iou_obj(targets, preds, 2))
+            iou['surr_train'].append(get_iou_obj(targets, preds, 3))
+            iou['turbine_train'].append(get_iou_obj(targets, preds, 4))
 
             # tensorboard
             epoch_train_loss.append(metrics['loss'].cpu().item())
@@ -246,17 +267,17 @@ def train(
         with torch.no_grad():
 
             for data in val_dataloader:
-                metrics, targets, preds = train_loop(data, optimizer, loss_f, pointnet, writer_val,
+                metrics, targets, preds = train_loop(data, optimizer, ce_loss, pointnet, writer_val,
                                                      False, 1, device=device, model_name=NAME)
                 targets = targets.view(-1)
                 preds = preds.view(-1)
                 metrics = get_accuracy(preds, targets, metrics)
 
-                iou['Terreny_val'].append(get_iou_obj(targets, preds, 0))
-                iou['Vehicles_val'].append(get_iou_obj(targets, preds, 1))
-                iou['Edificis_damunt_val'].append(get_iou_obj(targets, preds, 2))
-                iou['Façanes_val'].append(get_iou_obj(targets, preds, 3))
-                iou['Altres_val'].append(get_iou_obj(targets, preds, 4))
+                iou['ground_val'].append(get_iou_obj(targets, preds, 0))
+                iou['surr_val'].append(get_iou_obj(targets, preds, 3))
+                iou['tower_val'].append(get_iou_obj(targets, preds, 1))
+                iou['wires_val'].append(get_iou_obj(targets, preds, 2))
+                iou['turbine_val'].append(get_iou_obj(targets, preds, 4))
 
                 # tensorboard
                 epoch_val_loss.append(metrics['loss'].cpu().item())  # in val ce_loss and total_loss are the same
@@ -267,7 +288,7 @@ def train(
         if np.mean(epoch_val_loss) < best_vloss:
             name = NAME
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, metrics['accuracy'],
-                            batch_size, learning_rate, n_sampled, weights=c_weights, 
+                            batch_size, learning_rate, n_points, weights=c_weights, 
                             color_dropout=COLOR_DROPOUT)
             print(f'model {name} saved at epoch {epoch}')
             epochs_since_improvement = 0
@@ -275,8 +296,19 @@ def train(
 
         else:
             epochs_since_improvement += 1
-        if epochs_since_improvement > 200:
+        
+        if epochs_since_improvement > 100:
             exit()
+
+        # save checkpoint when val IoU vehicle is larger
+        if epoch > 150 and iou['tower_val'][-1] > best_iou_tower:
+            name = NAME + '_e' + str(epoch)
+            save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, metrics['accuracy'],
+                            batch_size, learning_rate, n_points, weights=c_weights, 
+                            color_dropout=COLOR_DROPOUT)
+            best_iou_tower = iou['tower_val'][-1]
+            print(f'model {name} saved at epoch {epoch} with val IoU tower: {best_iou_tower:.4f} and val IoU lines: {iou["wires_val"][-1]:.4f}')
+
 
         # Tensorboard
         writer_train.add_scalar('loss', np.nanmean(epoch_train_loss), epoch)
@@ -285,44 +317,22 @@ def train(
         writer_val.add_scalar('accuracy', np.nanmean(epoch_val_acc), epoch)
         writer_val.add_scalar('epochs_since_improvement', epochs_since_improvement, epoch)
         writer_val.add_scalar('learning_rate', optimizer.param_groups[0]['lr'], epoch)
-        writer_train.add_scalar('_iou_Terreny', np.nanmean(iou['Terreny_train']), epoch)
-        writer_val.add_scalar('_iou_Terreny', np.nanmean(iou['Terreny_val']), epoch)
-        writer_train.add_scalar('_iou_Vehicles', np.nanmean(iou['Vehicles_train']), epoch)
-        writer_val.add_scalar('_iou_Vehicles', np.nanmean(iou['Vehicles_val']), epoch)
-        writer_train.add_scalar('_iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_train']), epoch)
-        writer_val.add_scalar('_iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_val']), epoch)
-        writer_train.add_scalar('_iou_Façanes', np.nanmean(iou['Façanes_train']), epoch)
-        writer_val.add_scalar('_iou_Façanes', np.nanmean(iou['Façanes_val']), epoch)
-        writer_train.add_scalar('_iou_Altres', np.nanmean(iou['Altres_train']), epoch)
-        writer_val.add_scalar('_iou_Altres', np.nanmean(iou['Altres_val']), epoch)
+        writer_train.add_scalar('_iou_tower', np.nanmean(iou['tower_train']), epoch)
+        writer_val.add_scalar('_iou_tower', np.nanmean(iou['tower_val']), epoch)
+        writer_train.add_scalar('_iou_ground', np.nanmean(iou['ground_train']), epoch)
+        writer_val.add_scalar('_iou_ground', np.nanmean(iou['ground_val']), epoch)
+        writer_train.add_scalar('_iou_surr', np.nanmean(iou['surr_train']), epoch)
+        writer_val.add_scalar('_iou_surr', np.nanmean(iou['surr_val']), epoch)
+        # writer_train.add_scalar('_iou_building', np.nanmean(iou['building_train']), epoch)
+        # writer_val.add_scalar('_iou_building', np.nanmean(iou['building_val']), epoch)
+        writer_train.add_scalar('_iou_wires', np.nanmean(iou['wires_train']), epoch)
+        writer_val.add_scalar('_iou_wires', np.nanmean(iou['wires_val']), epoch)
+        writer_train.add_scalar('_iou_wind_turbine', np.nanmean(iou['turbine_train']), epoch)
+        writer_val.add_scalar('_iou_wind_turbine', np.nanmean(iou['turbine_val']), epoch)
         writer_train.flush()
         writer_val.flush()
 
-        # Weights & Biases logging
-        wandb.log({
-            "epoch": epoch,
-            "train/loss": np.nanmean(epoch_train_loss),
-            "val/loss": np.nanmean(epoch_val_loss),
-            "train/accuracy": np.nanmean(epoch_train_acc),
-            "val/accuracy": np.nanmean(epoch_val_acc),
-            "learning_rate": optimizer.param_groups[0]['lr'],
-            "epochs_since_improvement": epochs_since_improvement,
-            "train/iou_Terreny": np.nanmean(iou['Terreny_train']),
-            "val/iou_Terreny": np.nanmean(iou['Terreny_val']),
-            "train/iou_Vehicles": np.nanmean(iou['Vehicles_train']),
-            "val/iou_Vehicles": np.nanmean(iou['Vehicles_val']),
-            "train/iou_Edificis_damunt": np.nanmean(iou['Edificis_damunt_train']),
-            "val/iou_Edificis_damunt": np.nanmean(iou['Edificis_damunt_val']),
-            "train/iou_Façanes": np.nanmean(iou['Façanes_train']),
-            "val/iou_Façanes": np.nanmean(iou['Façanes_val']),
-            "train/iou_Altres": np.nanmean(iou['Altres_train']),
-            "val/iou_Altres": np.nanmean(iou['Altres_val']),
-        })
-
     print("--- TOTAL TIME: %s h ---" % (round((time.time() - start_time) / 3600, 3)))
-    
-    # Finish wandb run
-    wandb.finish()
 
 
 def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=True,
@@ -333,60 +343,51 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
     """
     metrics = {'accuracy': []}
     pc, targets, filenames = data
-    pc = pc.float()
+    use_cuda = device.startswith('cuda')
+    pc = pc.to(device=device, dtype=torch.float32, non_blocking=use_cuda)
+    targets = targets.to(device=device, non_blocking=use_cuda)
     fname_0 = filenames[0].split('/')[-1].split('.')[0]
 
-    random_indices = torch.randperm(4096)
-    pc = pc.index_select(1, random_indices)         # [batch_size, 4096, dims]
-    targets = targets.index_select(1, random_indices)  # [batch_size, 4096]
+    # Sample directly on the active device to avoid CPU round-trips.
+    random_indices = torch.randperm(pc.shape[1], device=pc.device)[:4096]
+    pc = pc[:, random_indices, :]
+    targets = targets[:, random_indices]
 
-    # point cloud rotation (applies to xyz channels in feature dim)
+    # point cloud rotation
     pc[:, :, :3] = rotate_point_cloud_z(pc[:, :, :3])
+    pc = pc.transpose(2, 1)  # [16,5,4096]
 
-    # Move to device and transpose to match PointNet expected input
-    pc, targets = pc.to(device), targets.to(device)
-    pc = pc.transpose(2, 1)  # [batch_size, dims, n_sampled]
-
-    # color dropout -> zero out G, B, NDVI channels across the feature dimension
-    if train:
-        if random.random() < COLOR_DROPOUT:
-            # pc[:, 5:8, :] = 0  #  G, B, NDVI channels
-            pc[:, 4:5, :] = 0  #  G, B, NDVI channels
+    # color dropout -> Fill the specified positions with zeros
+    if train == True:
+        if random.random() < COLOR_DROPOUT: # 20%
+            pc[:, 4:5, :] = 0
 
     # Pytorch accumulates gradients. We need to clear them out before each instance
-    optimizer.zero_grad()
+    optimizer.zero_grad(set_to_none=True)
     if train:
         pointnet = pointnet.train()
     else:
         pointnet = pointnet.eval()
 
     # PointNet model
-    # logits: [batch_size, N_CLASSES, n_sampled]
-    logits, _ = pointnet(pc)
-    # reshape for loss: [batch_size * n_sampled, N_CLASSES]
+    logits, _ = pointnet(pc) # pc shape [64, 8, 6000]
     logits = logits.contiguous().view(-1, N_CLASSES)
-    # targets flattened: [batch_size * n_sampled]
-    batch_size = pc.shape[0]
-    n_sampled = pc.shape[2]
     targets = targets.contiguous().view(-1)
 
-    # get predictions (argmax on logits is equivalent for predicted class and faster)
+    # CrossEntropy loss
+    metrics['loss'] = ce_loss(logits, targets)
+
+    # get predictions
     preds = logits.detach().argmax(dim=1).to(torch.long)
 
-    # Auxiliary loss: relate the `is_ground` feature with the model's ground prediction
-    # aux_loss = ground_auxiliary_loss(pc, logits, targets, feature_index=8, weight=0.5)
-
-    metrics['loss'] =  ce_loss(logits, targets) #+ aux_loss
-    
-    # plot predictions in Tensorboard (convert to CPU only when plotting)
-    if epoch % 25 == 0 and epoch > 99 and random.random() < 0.1:
-        targets_plot = targets.view(batch_size, n_sampled)[0].cpu()
-        preds_plot = preds.view(batch_size, n_sampled)[0].cpu()
-
-        # targets and predictions in one side-by-side figure.
-        plot_pc_tensorboard(pc[0, :, :].T.cpu(), 
+    # plot predictions in Tensorboard
+    if epoch % 10 == 0 and epoch > 0 and random.random() < 0.05 and torch.any(targets[:4096] == 1):
+        preds_plot = preds[:4096].detach().cpu()
+        targets_plot = targets[:4096].detach().cpu()
+        # Tensorboard
+        plot_pc_tensorboard(pc[0, :, :].T.detach().cpu(),
                             labels_left=targets_plot, 
-                            tag=fname_0 + '_preds', 
+                            tag=fname_0, 
                             step=epoch,
                             classes=N_CLASSES, 
                             model_name=model_name,
@@ -399,27 +400,24 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
         metrics['loss'].backward()
         optimizer.step()
 
-    # is_ground postprocess
-    preds = apply_ground_postprocess(preds, pc, feature_index=5)
-
     return metrics, targets, preds
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--paths_list_files', type=str,
-                        default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')  
-                        # default='train_test_files/terlidar_vehicles_25x25_augm3_halfReduced')  
-    parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
+                        default='train_test_files/Lv3Train_towers_80x80_augm3')  
+    parser.add_argument('--number_of_points', type=int, default=8000, help='number of points per cloud')
     parser.add_argument('--batch_size', type=int, default=128, help='batch size')
-    parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
+    parser.add_argument('--epochs', type=int, default=200, help='number of epochs')
     parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
-    parser.add_argument('--number_of_workers', type=int, default=10, help='number of workers for the dataloader')
-    parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path')
+    parser.add_argument('--number_of_workers', type=int, default=4, help='number of workers for the dataloader')
+    parser.add_argument('--model_checkpoint', type=str,
+                        # default='src/checkpoints/seg_03-27all_noRoof_213.pth',
+                        help='models checkpoint path')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
 
     args = parser.parse_args()
-    # sys.path.append('/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/')
 
     train(
         args.paths_list_files,

@@ -82,28 +82,30 @@ def main():
                         default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
                         help='input directory where LAZ files are stored')
     parser.add_argument('--out_path', 
-                        # default='/dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m_v2',
+                        # default='/dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m',
                         default='/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m',
                         type=str,  help='output directory where processed files are stored')
     parser.add_argument('--w_size', type=int, default=25)
     parser.add_argument('--stride', default=5, type=int)
     parser.add_argument('--max_height', type=float, default=50.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
+    parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
+    parser.add_argument('--store_double', action='store_false', help='store tensors as double precision')
+    parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-EdicioTorres', help='dataset name used in output filenames')
 
     args = parser.parse_args()
     start_time = time.time()
 
     global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, MAX_H, STRIDE
-    NUM_CPUS = 16
-
-    STORE_DOUBLE = True
+    NUM_CPUS = args.num_cpus
+    STORE_DOUBLE = args.store_double
+    DATASET_NAME = args.dataset_name
     OUT_PATH = args.out_path
-    DATASET_NAME = 'INF-VEHICLES' #OUT_PATH.split('/')[-1].split('_')[0]
+    DATASET_NAME = OUT_PATH.split('/')[-1]
     W_SIZE = args.w_size
     MAX_H = args.max_height
     MAX_I = args.max_intensity
     STRIDE = W_SIZE - args.stride
-    MAX_N_PTS = 400000
     files = collect_input_files(args.in_path)
 
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
@@ -117,9 +119,9 @@ def main():
     files = sorted(files)
 
     # Multiprocessing
-    parallel_proc(files, num_cpus=NUM_CPUS)
-    # for file in tqdm(files):
-        # split_pointcloud(file)
+    # parallel_proc(files, num_cpus=NUM_CPUS)
+    for file in tqdm(files):
+        split_pointcloud(file)
 
     print("--- Dataset preprocessing time: %s h ---" % (round((time.time() - start_time) / 3600, 3)))
 
@@ -185,7 +187,6 @@ def save_point_block(pc_w, file_name):
         torch.save(torch.DoubleTensor(pc_w), out_file_name + '.pt')
     else:
         torch.save(torch.FloatTensor(pc_w), out_file_name + '.pt')
-    # logging.info(f"Saved block: {out_file_name}.pt ({pc_w.shape[0]} points)")
 
 
 def preprocess_block(pc_w, f_name='', block_name=''):
@@ -217,8 +218,8 @@ def preprocess_block(pc_w, f_name='', block_name=''):
             # save_small_block_plot(pc_w, f_name, block_name, car_indices[0].size)
         return pc_w, n_points, 0, 'skipped_too_few', False, vehicle_flag
     
-    # if there are fewer than 20 ground points discard block
-    if np.sum(pc_w[:, 3] == 2.) < 20:
+    # if there are fewer than 20 ground points discard block and no bridges (class 17) either
+    if np.sum(pc_w[:, 3] == 2.) < 20 and not (pc_w[:, 3] == 17.).any():
         if car_indices[0].size > 15:
             logging.warning(f"Block has {n_points} points, fewer than 20 ground points, and {car_indices[0].size} class VEHICLE points.")
             # save_small_block_plot(pc_w, f_name, block_name, car_indices[0].size)
@@ -436,6 +437,7 @@ def split_pointcloud(f):
                         pc_w = pc[:, bool_w]
                         pc_w = pc_w.transpose()
 
+                        # debug mask
                         if SAVED_DEBUG_BLOCKS < DEBUG_SAVE_MAX_BLOCKS:
                             debug_out_dir = os.path.join(OUT_PATH, 'debug_geotiff_blocks')
                             save_debug_block_geotiffs(pc_w, mask_chunk, window, src_mask, f_name, i_w, debug_out_dir)
@@ -445,26 +447,29 @@ def split_pointcloud(f):
                             pc_w, f_name=f_name, block_name=f'w{i_w}'
                         )
 
-                        n_ground_points = int(np.sum(pc_w[:, 3] == 2.0))
-                        n_vehicle_points = int(np.sum(pc_w[:, 3] == 64.0))
+                        if GET_STATS:
+                            # Count number of points per class
+                            n_ground_points = int(np.sum(pc_w[:, 3] == 2.0))
+                            n_vehicle_points = int(np.sum(pc_w[:, 3] == 64.0))
                         
-                        # Record in histogram
-                        las_info_files.append({
-                            'las_file': f_name,
-                            'block_id': f'w{i_w}',
-                            'n_points': n_points,
-                            'points_added': points_added,
-                            'status': status,
-                            'has_vehicle': n_vehicle_points > 0,
-                            'n_ground_points': n_ground_points,
-                            'n_vehicle_points': n_vehicle_points,
-                        })
-                        # logging.info(f"Block {save_block}, Status: {status}, Points: {n_points}, Added: {points_added}")
+                            # Record in histogram
+                            las_info_files.append({
+                                'las_file': f_name,
+                                'block_id': f'w{i_w}',
+                                'n_points': n_points,
+                                'points_added': points_added,
+                                'status': status,
+                                'has_vehicle': n_vehicle_points > 0,
+                                'n_ground_points': n_ground_points,
+                                'n_vehicle_points': n_vehicle_points,
+                            })
+                            # logging.info(f"Block {save_block}, Status: {status}, Points: {n_points}, Added: {points_added}")
                         
                         # Save the block if it meets criteria
                         if save_block:
                             file_prefix = 'vehicle_' if is_vehicle_block else 'pc_'
                             fileName = file_prefix + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
+                            pc_w = np.hstack((pc_w[:, :5], pc_w[:, 9:])) # keep only x,y,z,class,intensity,ndvi,hag,point_id
                             save_point_block(pc_w, fileName)
     
     return las_info_files

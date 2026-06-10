@@ -78,7 +78,7 @@ def test(output_dir,
             file_name = file_name[0].split('/')[-1].split('.')[0]  # pc_B23_ETehpt421601_w212
             # tile = file_name.split('_')[-2]
 
-            pc = pointcloud[:,:,:-1].to(DEVICE)  # z is not used for prediction
+            pc = pointcloud.to(DEVICE)  # z is not used for prediction
             pc = pc.transpose(2, 1) # [batch, 4096, 8] -> [batch, 8, 4096]
 
             # get logits from model
@@ -92,7 +92,7 @@ def test(output_dir,
             preds = apply_ground_postprocess(preds, pc, feature_index=5)  # feature_index=5 corresponds to is_ground in the input features
 
             preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_OBJ)
-
+            # Remove vehicle predictions that are above a certain height threshold when it is not a bridge
             preds = rm_vehicles_above_threshold(preds, pc, threshold=0.08)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------
 
@@ -160,8 +160,9 @@ if __name__ == '__main__':
     parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path',
                         # default='src/checkpoints/best/0518-1228log20_202.pth', )
                         # default='src/checkpoints/0521-1205log20_228.pth')
-                        default='src/checkpoints/0526-1134feat4.pth')
+                        # default='src/checkpoints/0526-1134feat4.pth')
                         # default='src/checkpoints/0526-1126feat7.pth')
+                        default='src/checkpoints/0601-1220bridge.pth')
     parser.add_argument('--paths_list_files', type=str,
                         default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')

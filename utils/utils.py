@@ -163,13 +163,22 @@ def apply_ground_postprocess(preds, pc, feature_index=8, ground_class=0):
 
 def rm_vehicles_above_threshold(preds, pc, threshold=0.1):
     """Relabel vehicle predictions as Altres when the raw HAG feature exceeds a threshold.
-    0.1 corresponds to 5m in hte original scale normalized by max height = 50m."""
+    0.1 corresponds to 5m in the original scale normalized by max height = 50m."""
 
-    hag = pc[:, 6, :] # feature HAG clip
+    log_hag = pc[:, 3, :] # feature log(HAG)
+    alpha=20
+    denom = math.log1p(alpha)
+    original_hag = torch.expm1(log_hag * denom) / alpha
+
+    print(f"Applying post-processing to remove vehicle predictions above HAG threshold of {threshold} (original HAG > {threshold*50:.2f}m)")
     vehicle_mask = preds == 1
-    high_hag_mask = hag > threshold
+    high_hag_mask = original_hag > threshold
     preds = preds.clone()
-    preds[vehicle_mask & high_hag_mask] = 4
+
+    # if its not a bridge
+    if pc[:,9].any() < 0.5:  # feature is_bridge
+        
+        preds[vehicle_mask & high_hag_mask] = 4
 
     return preds
 

@@ -26,29 +26,35 @@ def main():
     """
 
     parser = argparse.ArgumentParser()
-    parser.add_argument('--in_path', type=str, required=True, help='input directory where LAZ files are stored')
-    parser.add_argument('--out_path', type=str, default='/dades/LIDAR/towers_detection/inferencia_seleccio317', help='output directory where processed files are stored')
+    parser.add_argument('--in_path', type=str, help='input directory where LAZ files are stored',
+                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
+    parser.add_argument('--out_path', type=str,  help='output directory where processed files are stored',
+                        default='/dades/LIDAR/towers_detection')
+                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3-TestB09EdicioTorres')
     parser.add_argument('--n_points', type=int, default=8000)
     parser.add_argument('--w_size', type=int, default=80)
-    parser.add_argument('--stride', default=10)
+    parser.add_argument('--stride', type=int, default=10)
     parser.add_argument('--max_height', type=float, default=200.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
+    parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
+    parser.add_argument('--store_double', action='store_false', help='store tensors as double precision')
+    parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-EdicioTorres', help='dataset name used in output filenames')
+    parser.add_argument('--max_n_pts', type=int, default=400000, help='max points for preprocessing')
 
     args = parser.parse_args()
     start_time = time.time()
 
     global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, N_POINTS, MAX_H, STRIDE
-    NUM_CPUS = 16
-
-    STORE_DOUBLE = True
+    NUM_CPUS = args.num_cpus
+    STORE_DOUBLE = args.store_double
+    DATASET_NAME = args.dataset_name
+    MAX_N_PTS = args.max_n_pts
     OUT_PATH = args.out_path
-    DATASET_NAME = 'SEL300' #OUT_PATH.split('/')[-1].split('_')[0]
     N_POINTS = args.n_points
     W_SIZE = args.w_size
     MAX_H = args.max_height
     MAX_I = args.max_intensity
     STRIDE = W_SIZE - args.stride
-    MAX_N_PTS = 400000
     files = []
     filter_tiles = [] 
 
@@ -56,7 +62,7 @@ def main():
         for tile in filter_tiles:
             files.append(os.path.join(args.in_path,  str(tile) + '.laz'))
     else:
-        files = glob.glob(os.path.join(args.in_path, '*.laz')) 
+        files = glob.glob(os.path.join(args.in_path, 'TestB09*.laz')) # TODO afegir filtre
 
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
     logging.info(f'Stride: {args.stride} m. moving {STRIDE} m.')
@@ -110,49 +116,24 @@ def split_pointcloud(f):
 
     # check file is not empty
     if len(data_f.x) > 0:
-        if DATASET_NAME != 'EMP':
-            try:
-                pc = np.vstack((data_f.x,
-                                data_f.y,
-                                data_f.z,
-                                data_f.classification,  # 3
-                                data_f.intensity / MAX_I,  # 4
-                                data_f.red / 65536.0,  # 5
-                                data_f.green / 65536.0,  # 6
-                                data_f.blue / 65536.0,  # 7
-                                data_f.nir / 65536.0,  # 8
-                                np.zeros(len(data_f.x)),  # 9  NDVI
-                                data_f.Distance / 1000,  # 10  HAG
-                                np.arange(len(data_f.x)) # 11  ID
-                                ))
-            except AttributeError as e:
-                print(e)
-                print(f)
-                return
-        else:
-            # Alt Emporda data
-            try:
-                pc = np.vstack((data_f.x,
-                                data_f.y,
-                                data_f.z,
-                                data_f.classification,  # 3
-                                data_f.intensity / MAX_I,  # 4
-                                data_f.red / 65536.0,  # 5
-                                data_f.green / 65536.0,  # 6
-                                data_f.blue / 65536.0,  # 7
-                                data_f.nir / 65536.0,  # 8
-                                ))
-                data_f = laspy.read('/dades/LIDAR/towers_detection/LAS_CAT3_HAG/' + f_name + '.las')
-                pc2 = np.vstack((np.zeros(len(data_f.x)),  # 9  NDVI
-                                 data_f.HeightAboveGround / MAX_H,  # 10  HAG
-                                np.arange(len(data_f.x)) # 11  ID
-                                 ))
-                pc = np.concatenate((pc, pc2), axis=0)
-            except Exception as e:
-                print(e)
-                print(f)
-                return
-        
+        try:
+            pc = np.vstack((data_f.x,
+                            data_f.y,
+                            data_f.z,
+                            data_f.classification,  # 3
+                            data_f.intensity / MAX_I,  # 4
+                            data_f.red / 65536.0,  # 5
+                            data_f.green / 65536.0,  # 6
+                            data_f.blue / 65536.0,  # 7
+                            data_f.nir / 65536.0,  # 8
+                            np.zeros(len(data_f.x)),  # 9  NDVI
+                            data_f.Distance / 1000,  # 10  HAG
+                            np.arange(len(data_f.x)) # 11  ID
+                            ))
+        except AttributeError as e:
+            print(e)
+            print(f)
+            return
         pc = pc.transpose()
 
         if DATASET_NAME=='COSTA':
@@ -163,22 +144,18 @@ def split_pointcloud(f):
 
         # Filter unwanted classes
         # invalid_classes = {7, 11, 24, 13, 30, 31, 99, 102, 103, 104, 105, 106, 135}
-        invalid_classes = {7, 9, 18}
+        invalid_classes = {7, 9, 18, 135}
         pc = pc[~np.isin(pc[:, 3], list(invalid_classes))]
 
         # Filter out invalid distance values
         pc = pc[pc[:, 10] >= 0]
 
-        # add column with id based on index
-        pc = np.column_stack((pc, np.arange(pc.shape[0])))  # New column as the last one
-
         if pc.shape[0] > 0:  # Verifica que pc tenga datos y la columna 10 exista
             max_distance = pc[:, 10].max()
             # min_distance = pc[:, 10].min()
         else:
-            print(f"Warning: No valid points found in {f_name}, skipping max/min computation.")
+            print(f"Warning: No valid points found in {f_name}.")
             max_distance = None
-            # min_distance = None
             return
 
         # Guardar en CSV
@@ -190,14 +167,12 @@ def split_pointcloud(f):
         # Check max height is above 5 meters
         if max_distance > 5:
 
+            # add column with id based on index
+            pc = np.column_stack((pc, np.arange(pc.shape[0])))  # New column as the last one
+
             # key DEM points to ground
             indices = np.where((pc[:, 3] == 8.) | (pc[:, 3] == 75.)) # ground classes
             pc[indices, 3] = 2.
-
-            # if B29 change category of wind turbine from other towers
-            # if DATASET_NAME == 'B29':
-            #     indices = np.where(pc[:, 3] == 18.) # other towers -> wind turbines
-            #     pc[indices, 3] = 29.
 
             pc = pc.transpose()
 
@@ -228,14 +203,14 @@ def split_pointcloud(f):
                                 unique, counts = np.unique(pc_w[:, 3].astype(int), return_counts=True)
                                 dic_counts = dict(zip(unique, counts))
 
-                                if 35 in dic_counts.keys():
-                                    fileName = 'crane_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
+                                # if 35 in dic_counts.keys():
+                                    # fileName = 'crane_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
 
-                                elif 29 in dic_counts.keys():
-                                    if dic_counts[29] >= 15:  # check that number of points is >= 15
+                                if 68 in dic_counts.keys():
+                                    if dic_counts[68] >= 15:  # check that number of points is >= 15
                                         fileName = 'windturbine_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
                                     else:
-                                        pc = pc[pc[:,3]!=29]
+                                        pc = pc[pc[:,3]!=68]
 
                                 elif 15 in dic_counts.keys():
                                     if dic_counts[15] >= 15: 
@@ -249,17 +224,12 @@ def split_pointcloud(f):
                                     else:
                                         pc = pc[pc[:,3]!=14]
 
-                                # elif 18 in dic_counts.keys():
-                                #     if dic_counts[18] >= 15:
-                                #         fileName = 'othertower_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
-                                #     else:
-                                #         pc = pc[pc[:,3]!=18]
-
                                 # Check how many points are not ground
                                 len_pc = pc_w[pc_w[:, 3] != 2].shape[0]
                                 if len_pc > 1000:
 
                                     pc_w = preprocessing(pc_w, max_h=MAX_H, n_points=N_POINTS, max_points=MAX_N_PTS)  # [points, 12]
+                                    pc_w = np.hstack((pc_w[:, :5], pc_w[:, 9:])) # keep only x,y,z,class,intensity,ndvi,hag,point_id
 
                                     if pc_w.shape[0] >= N_POINTS:
                                         out_fileName = os.path.join(OUT_PATH, fileName)
