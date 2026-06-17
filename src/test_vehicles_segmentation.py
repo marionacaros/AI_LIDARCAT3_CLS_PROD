@@ -25,6 +25,18 @@ torch.multiprocessing.set_sharing_strategy('file_system')
 global DATASET, DEVICE
 
 
+def custom_collate_fn(batch):
+    """Custom collate function to handle type inconsistencies in the dataset."""
+    pointcloud = torch.stack([item[0] for item in batch])
+    targets = torch.stack([item[1] for item in batch]).long()
+    file_names = [item[2] for item in batch]
+    ids = torch.stack([torch.tensor(item[3], dtype=torch.int64) if not isinstance(item[3], torch.Tensor) 
+                       else item[3].long() for item in batch])
+    extra = torch.stack([item[4] for item in batch]) if len(batch[0]) > 4 and batch[0][4] is not None else None
+    
+    return pointcloud, targets, file_names, ids, extra
+
+
 def test(output_dir,
          number_of_workers,
          model,
@@ -52,7 +64,7 @@ def test(output_dir,
                                             files=list_files,
                                             fixed_num_points=True,
                                             return_coord=False,
-                                            remove_classes=[], # ADD CLASSES TO REMOVE
+                                            remove_classes=[135.], # ADD CLASSES TO REMOVE
                                             max_id = MAX_ID,
                                             hag_log_alpha=HAG_LOG_ALPHA,)
     # Datalaoders
@@ -60,7 +72,8 @@ def test(output_dir,
                                                   batch_size=batch_size,
                                                   shuffle=False,
                                                   num_workers=number_of_workers,
-                                                  drop_last=False)
+                                                  drop_last=False,
+                                                  collate_fn=custom_collate_fn)
     point_ids_all = []
     targets_all = []
     preds_all = []
@@ -93,12 +106,8 @@ def test(output_dir,
 
             preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_OBJ)
             # Remove vehicle predictions that are above a certain height threshold when it is not a bridge
-            preds = rm_vehicles_above_threshold(preds, pc, threshold=0.08)  # Adjust threshold as needed based on validation results
+            preds = rm_vehicles_above_threshold(preds, pc, threshold=4., max_hag=50.)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------
-
-            # preds_1hot = torch.nn.functional.one_hot(preds, num_classes=N_CLASSES).to(torch.int64)
-            # points_per_class = preds_1hot.sum(dim=1).cpu().numpy()
-            # n_pts_obj.extend(points_per_class[:, 1].tolist())  # Count points predicted as vehicles (class 1) and add to n_pts_obj list
 
             point_ids_all.append(point_ids)
             targets_all.append(targets_flat)
@@ -154,19 +163,19 @@ def test(output_dir,
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output_dir', type=str, default='src/results/test_metrics',help='output directory')
-    parser.add_argument('--n_workers', type=int, default=0, help='number of workers for the dataloader')
+    parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
     parser.add_argument('--n_points', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--batch_size', type=int, default=128, help='batch size for testing')
     parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path',
-                        # default='src/checkpoints/best/0518-1228log20_202.pth', )
-                        # default='src/checkpoints/0521-1205log20_228.pth')
                         # default='src/checkpoints/0526-1134feat4.pth')
                         # default='src/checkpoints/0526-1126feat7.pth')
-                        default='src/checkpoints/0601-1220bridge.pth')
+                        # default='src/checkpoints/0601-1220bridge.pth')
+                        # default='src/checkpoints/0607-0940znorm_bestVal_loss_e200.pth')
+                        default='src/checkpoints/0607-0940znorm_e230.pth')
     parser.add_argument('--paths_list_files', type=str,
                         default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
-    parser.add_argument('--plot_objects', action='store_false', help='Whether to plot objects in TensorBoard')
+    parser.add_argument('--plot', action='store_true', help='Whether to plot objects in TensorBoard')
 
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
@@ -199,7 +208,7 @@ if __name__ == '__main__':
 
     # load model
     model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
-    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=4, device=DEVICE)
+    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=N_FEATURES, device=DEVICE)
     MODEL_NAME = os.path.basename(model_checkpoint_abs).split(':')[0].split('.')[0]
 
     if not os.path.exists(args.output_dir):
@@ -221,8 +230,8 @@ if __name__ == '__main__':
         tiles.sort()
 
         dataset = f'{MODEL_NAME}_{DATASET}'
-        print(f"Dataset config: {dataset}")
-        print(tiles)
+        print(f"Model name: {dataset}")
+        print(f"Tiles: {tiles}")
         n_pts_vehicle=[]
 
         # Global accumulators for dataset-level metrics (confusion matrix, overall IoU)
@@ -241,7 +250,7 @@ if __name__ == '__main__':
                                                                 args.batch_size,
                                                                 test_files,
                                                                 args.n_points,
-                                                                plot_objects=args.plot_objects,
+                                                                plot_objects=args.plot,
                                                                 n_pts_obj=n_pts_vehicle
                                                                 )
             if len(n_data)== 0:
@@ -257,6 +266,7 @@ if __name__ == '__main__':
                 unique_p, counts_p = np.unique(preds_arr, return_counts=True)
                 logging.info(f"Tile {tile} targets count: {dict(zip(unique_t.tolist(), counts_t.tolist()))}")
                 logging.info(f"Tile {tile} preds   count: {dict(zip(unique_p.tolist(), counts_p.tolist()))}")
+                
             except Exception as e:
                 logging.warning(f"Could not compute per-tile distribution for {tile}: {e}")
 

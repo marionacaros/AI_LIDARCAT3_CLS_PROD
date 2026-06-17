@@ -5,6 +5,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 from sklearn.metrics import confusion_matrix
 import itertools
+from matplotlib.colors import LogNorm
 
 # colors
 orange = np.array([256 / 256, 128 / 256, 0 / 256, 1])  # orange
@@ -18,6 +19,12 @@ black = np.array([0 / 256, 0 / 256, 0 / 256, 1])
 dark_green = np.array([2 / 256, 128 / 256, 90 / 256, 0.7])
 pink = np.array([256 / 256, 60 / 256, 200 / 256, 1])  # PINK
 light_blue = np.array([0 / 256, 243 / 256, 256 / 256, 1])
+
+ORANGE = np.array([255 / 256, 165 / 256, 0 / 256, 1])  # orange
+BLUE = np.array([0 / 256, 0 / 256, 1, 1])  # blue
+PINK = np.array([256 / 256, 60 / 256, 200 / 256, 1])  # pink
+RED = np.array([256 / 256, 0 / 256, 50 / 256, 1])  # red
+DARK_GREEN = np.array([0 / 256, 100 / 256, 10 / 256, 0.8])  # dark green
 
 
 def plot_losses(train_loss, test_loss, save_to_file=None):
@@ -57,7 +64,7 @@ def plot_3d(points, name, d_color=3, directory = 'figures_notebooks/results_infe
     plt.close()
 
 
-def plot_3d_legend(points, labels, name='', point_size=1, directory='figures_notebooks', set_figsize=[10, 10]):
+def plot_3d_legend(points, labels, name='figure', point_size=1, directory='', set_figsize=[10, 10], legend_labels=None):
     """
     3D plot with legend
     Labels range [0,4]
@@ -68,7 +75,12 @@ def plot_3d_legend(points, labels, name='', point_size=1, directory='figures_not
 
     # colormap
     viridisBig = plt.cm.get_cmap('viridis', 10).reversed()
-    newcolors = viridisBig(np.linspace(0, 0.9, len(set(labels))))
+    newcolors = viridisBig(np.linspace(0, 0.9, max(len(np.unique(labels)), 5)))
+    newcolors[0:1, :] = ORANGE
+    newcolors[1:2, :] = BLUE
+    newcolors[2:3, :] = PINK
+    newcolors[3:4, :] = RED
+    newcolors[4:5, :] = DARK_GREEN
 
     cmap = ListedColormap(newcolors)
 
@@ -82,10 +94,16 @@ def plot_3d_legend(points, labels, name='', point_size=1, directory='figures_not
                     )
 
     # Add legend
+
     unique_labels = np.unique(labels)
+    if legend_labels is None:
+        legend_labels = [f'Label {label}' for label in unique_labels]
+    else:
+        legend_labels = list(legend_labels)
+
     legend_elements = [
-        Line2D([0], [0], marker='o', color='w', label=f'Label {label}',
-            markerfacecolor=cmap(i / len(unique_labels)), markersize=10)
+        Line2D([0], [0], marker='o', color='w', label=legend_labels[i] if i < len(legend_labels) else f'Label {label}',
+            markerfacecolor=newcolors[i % len(newcolors)], markersize=10)
         for i, label in enumerate(unique_labels)
     ]
     ax.legend(handles=legend_elements, loc='upper right', title="Categories")
@@ -101,7 +119,7 @@ def plot_3d_legend(points, labels, name='', point_size=1, directory='figures_not
     plt.close()
 
 
-def plot_3d_subplots(points_tNet, fileName, points_i):
+def plot_3d_tnet_subplots(points_tNet, fileName, points_i):
     fig = plt.figure(figsize=[12, 6])
     #  First subplot
     # ===============
@@ -131,13 +149,6 @@ def plot_3d_subplots(points_tNet, fileName, points_i):
 
 def plot_hist2D(points, name='hist'):
     n_bins = 50
-    # fig, axs = plt.subplots(1, 2, sharey=True, tight_layout=True)
-    # # We can set the number of bins with the *bins* keyword argument.
-    # axs[0].hist(points[0, 0, :], bins=n_bins)
-    # axs[1].hist(points[0, 1, :], bins=n_bins)
-    # axs[0].title.set_text('x')
-    # axs[1].title.set_text('y')
-    # plt.show()
 
     # 2D histogram
     fig, ax = plt.subplots(tight_layout=True)
@@ -157,289 +168,289 @@ def plot_hist(points, name):
     plt.close()
 
 
-def plot_pointcloud_with_labels(pc, labels, targets=None, name='', path_plot='', point_size=1):
-    """# Segmentation labels:
-    # 0 -> ground
-    # 1 -> tower
-    # 2 -> cables
-    # 3 -> surrounding env
-    # 4 -> wind turbines
-    """
+# def plot_pointcloud_with_labels(pc, labels, targets=None, name='', path_plot='', point_size=1):
+#     """# Segmentation labels:
+#     # 0 -> ground
+#     # 1 -> tower
+#     # 2 -> cables
+#     # 3 -> surrounding env
+#     # 4 -> wind turbines
+#     """
 
-    # labels = labels.astype(int)
-    fig = plt.figure(figsize=[20, 10])
+#     # labels = labels.astype(int)
+#     fig = plt.figure(figsize=[20, 10])
 
-    # colormap
-    viridisBig = plt.cm.get_cmap('viridis', 10)
-    newcolors = viridisBig(np.linspace(0, 0.8, 5))
+#     # colormap
+#     viridisBig = plt.cm.get_cmap('viridis', 10)
+#     newcolors = viridisBig(np.linspace(0, 0.8, 5))
 
-    newcolors[:1, :] = orange
-    newcolors[1:2, :] = purple
-    newcolors[2:3, :] = blue
-    newcolors[3:4, :] = green
-    newcolors[4:5, :] = gray
+#     newcolors[:1, :] = orange
+#     newcolors[1:2, :] = purple
+#     newcolors[2:3, :] = blue
+#     newcolors[3:4, :] = green
+#     newcolors[4:5, :] = gray
 
-    cmap = ListedColormap(newcolors)
+#     cmap = ListedColormap(newcolors)
 
-    # =============
-    # First subplot
-    # =============
-    ax = fig.add_subplot(1, 2, 1, projection='3d', xlim=(-1, 1), ylim=(-1, 1))  # zlim=(0, max(pc[:, 2]))
-    ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2], c=targets, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=4)
-    plt.title(f'Ground truth - Points: {pc.shape[0]}')
+#     # =============
+#     # First subplot
+#     # =============
+#     ax = fig.add_subplot(1, 2, 1, projection='3d', xlim=(-1, 1), ylim=(-1, 1))  # zlim=(0, max(pc[:, 2]))
+#     ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2], c=targets, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=4)
+#     plt.title(f'Ground truth - Points: {pc.shape[0]}')
 
-    # ==============
-    # Second subplot
-    # ==============
-    ax = fig.add_subplot(1, 2, 2, projection='3d', xlim=(-1, 1), ylim=(-1, 1))
-    ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2], c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=4)
-    # plt.colorbar(sc2, fraction=0.03, pad=0.1)
-    # plt.title('GT Tower pts: ' + str(len(targets[targets == 1])))
-    plt.title('Predicted point cloud')
+#     # ==============
+#     # Second subplot
+#     # ==============
+#     ax = fig.add_subplot(1, 2, 2, projection='3d', xlim=(-1, 1), ylim=(-1, 1))
+#     ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2], c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=4)
+#     # plt.colorbar(sc2, fraction=0.03, pad=0.1)
+#     # plt.title('GT Tower pts: ' + str(len(targets[targets == 1])))
+#     plt.title('Predicted point cloud')
 
-    # Title
-    # xstr = lambda x: "None" if x is None else str(round(x, 2))
-    # plt.suptitle("Preds vs. Ground Truth #pts=" + str(len(pc)) +
-    #              ' IoU: [pylon=' + xstr(ious[0]) + ', lines=' + xstr(ious[1]) + ', mIoU=' + xstr(ious[2]) + ']\n',
-    #              fontsize=16)
+#     # Title
+#     # xstr = lambda x: "None" if x is None else str(round(x, 2))
+#     # plt.suptitle("Preds vs. Ground Truth #pts=" + str(len(pc)) +
+#     #              ' IoU: [pylon=' + xstr(ious[0]) + ', lines=' + xstr(ious[1]) + ', mIoU=' + xstr(ious[2]) + ']\n',
+#     #              fontsize=16)
 
-    # Legend
-    # ==============
-    legend_elements = [
-        Line2D([0], [0], marker='o', color='w', label='Tower', markerfacecolor=purple, markersize=10),
-        Line2D([0], [0], marker='o', color='w', label='Power lines', markerfacecolor=blue, markersize=10),
-        # Line2D([0], [0], marker='o', color='w', label='Other tower', markerfacecolor=light_blue, markersize=10),
-        Line2D([0], [0], marker='o', color='w', label='Wind turbine', markerfacecolor=gray, markersize=10),
-        Line2D([0], [0], marker='o', color='w', label='Surrounding', markerfacecolor=green, markersize=10),
-        # Line2D([0], [0], marker='o', color='w', label='Building', markerfacecolor=red, markersize=10),
-        Line2D([0], [0], marker='o', color='w', label='Ground', markerfacecolor=orange, markersize=10),
-    ]
+#     # Legend
+#     # ==============
+#     legend_elements = [
+#         Line2D([0], [0], marker='o', color='w', label='Tower', markerfacecolor=purple, markersize=10),
+#         Line2D([0], [0], marker='o', color='w', label='Power lines', markerfacecolor=blue, markersize=10),
+#         # Line2D([0], [0], marker='o', color='w', label='Other tower', markerfacecolor=light_blue, markersize=10),
+#         Line2D([0], [0], marker='o', color='w', label='Wind turbine', markerfacecolor=gray, markersize=10),
+#         Line2D([0], [0], marker='o', color='w', label='Surrounding', markerfacecolor=green, markersize=10),
+#         # Line2D([0], [0], marker='o', color='w', label='Building', markerfacecolor=red, markersize=10),
+#         Line2D([0], [0], marker='o', color='w', label='Ground', markerfacecolor=orange, markersize=10),
+#     ]
 
-    ax.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(1.35, 0.5))  # , bbox_to_anchor=(1.04, 0.5)
-    fig.set_dpi(400)
-    fig.tight_layout(pad=0.4)
-    fig.subplots_adjust(right=0.85)
-    if path_plot:
-        # plt.gcf()
-        if not os.path.exists(path_plot):
-            os.makedirs(path_plot)
-        plt.savefig(os.path.join(path_plot, name) + '.png')  # str(len(labels[labels==1])) +
+#     ax.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(1.35, 0.5))  # , bbox_to_anchor=(1.04, 0.5)
+#     fig.set_dpi(400)
+#     fig.tight_layout(pad=0.4)
+#     fig.subplots_adjust(right=0.85)
+#     if path_plot:
+#         # plt.gcf()
+#         if not os.path.exists(path_plot):
+#             os.makedirs(path_plot)
+#         plt.savefig(os.path.join(path_plot, name) + '.png')  # str(len(labels[labels==1])) +
 
-    plt.close(fig)
+#     plt.close(fig)
 
 
-def plot_two_pointclouds_z(pc, pc_2, labels=None, labels_2=None, name='', path_plot='', point_size=1, xyz=None, target_class=4,
-                           label_names=['Surrounding', 'Tower', 'Power lines', 'Surrounding', 'Wind turbine']):
-    """# Segmentation labels:
-    # 0 -> ground
-    # 1 -> tower
-    # 2 -> cables
-    # 3 -> surrounding env
-    # 4 -> wind turbines
-    """
+# def plot_two_pointclouds_z(pc, pc_2, labels=None, labels_2=None, name='', path_plot='', point_size=1, xyz=None, target_class=4,
+#                            label_names=['Surrounding', 'Tower', 'Power lines', 'Surrounding', 'Wind turbine']):
+#     """# Segmentation labels:
+#     # 0 -> ground
+#     # 1 -> tower
+#     # 2 -> cables
+#     # 3 -> surrounding env
+#     # 4 -> wind turbines
+#     """
 
-    # labels = labels.astype(int)
-    fig = plt.figure(figsize=[20, 10])
-    N_CLASSES = len(label_names)
+#     # labels = labels.astype(int)
+#     fig = plt.figure(figsize=[20, 10])
+#     N_CLASSES = len(label_names)
 
-    # colormap
-    viridisBig = plt.cm.get_cmap('viridis', 10)
-    newcolors = viridisBig(np.linspace(0, 0.8, N_CLASSES))
-    newcolors[:1, :] = green
-    newcolors[1:2, :] = purple
-    newcolors[2:3, :] = blue
-    # newcolors[3:4, :] = green
-    # newcolors[4:5, :] = red
+#     # colormap
+#     viridisBig = plt.cm.get_cmap('viridis', 10)
+#     newcolors = viridisBig(np.linspace(0, 0.8, N_CLASSES))
+#     newcolors[:1, :] = green
+#     newcolors[1:2, :] = purple
+#     newcolors[2:3, :] = blue
+#     # newcolors[3:4, :] = green
+#     # newcolors[4:5, :] = red
 
-    cmap = ListedColormap(newcolors)
+#     cmap = ListedColormap(newcolors)
 
-    # =============
-    # First subplot: Labels
-    # =============
-    ax = fig.add_subplot(1, 2, 1, projection='3d')  # xlim=(-1, 1), ylim=(-1, 1) zlim=(0, max(pc[:, 2]))
-    # ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2]*200, c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
-    ax.scatter(pc[:, 0], pc[:, 1], pc[:, 3], c=pc[:, 3], s=point_size, marker='o', cmap='viridis')
+#     # =============
+#     # First subplot: Labels
+#     # =============
+#     ax = fig.add_subplot(1, 2, 1, projection='3d')  # xlim=(-1, 1), ylim=(-1, 1) zlim=(0, max(pc[:, 2]))
+#     # ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2]*200, c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
+#     ax.scatter(pc[:, 0], pc[:, 1], pc[:, 3], c=pc[:, 3], s=point_size, marker='o', cmap='viridis')
 
-    # plt.title(f'Labeled point cloud: {pc.shape[0]} pts - class {target_class}: {len(labels[labels==target_class])} pts')
-    plt.title(f'Ground truth')
+#     # plt.title(f'Labeled point cloud: {pc.shape[0]} pts - class {target_class}: {len(labels[labels==target_class])} pts')
+#     plt.title(f'Ground truth')
 
-    # ==============
-    # Second subplot: Predictions
-    # ==============
-    ax = fig.add_subplot(1, 2, 2, projection='3d')# xlim=(-1, 1), ylim=(-1, 1))
-    # ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 2]*200, c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
-    ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 3], c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
-    # plt.title(f'Prediction - class {target_class}: {len(labels_2[labels_2==target_class])} pts')
-    plt.title(f'Prediction')
+#     # ==============
+#     # Second subplot: Predictions
+#     # ==============
+#     ax = fig.add_subplot(1, 2, 2, projection='3d')# xlim=(-1, 1), ylim=(-1, 1))
+#     # ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 2]*200, c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
+#     ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 3], c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
+#     # plt.title(f'Prediction - class {target_class}: {len(labels_2[labels_2==target_class])} pts')
+#     plt.title(f'Prediction')
 
-    name = 'z_color_' + name + '_' + str(len(labels_2[labels_2==target_class])) +'p' 
-    if xyz is not None:
-        coords= xyz[0, :]
+#     name = 'z_color_' + name + '_' + str(len(labels_2[labels_2==target_class])) +'p' 
+#     if xyz is not None:
+#         coords= xyz[0, :]
     
-    # Legend
-    # ==============
-    # Dynamically generate legend elements
-    legend_elements = [
-        Line2D([0], [0], marker='o', color='w', label=label_names[i], markerfacecolor=newcolors[i], markersize=10)
-        for i in range(N_CLASSES)
-    ]
+#     # Legend
+#     # ==============
+#     # Dynamically generate legend elements
+#     legend_elements = [
+#         Line2D([0], [0], marker='o', color='w', label=label_names[i], markerfacecolor=newcolors[i], markersize=10)
+#         for i in range(N_CLASSES)
+#     ]
 
-    ax.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(1.20, 0.5))  # , bbox_to_anchor=(1.04, 0.5)
-    fig.set_dpi(300)
-    fig.tight_layout(pad=0.4)
-    fig.subplots_adjust(right=0.85)
-    if path_plot:
-        # plt.gcf()
-        if not os.path.exists(path_plot):
-            os.makedirs(path_plot)
-        plt.savefig(os.path.join(path_plot, name) + '.png')  # str(len(labels[labels==1])) +
+#     ax.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(1.20, 0.5))  # , bbox_to_anchor=(1.04, 0.5)
+#     fig.set_dpi(300)
+#     fig.tight_layout(pad=0.4)
+#     fig.subplots_adjust(right=0.85)
+#     if path_plot:
+#         # plt.gcf()
+#         if not os.path.exists(path_plot):
+#             os.makedirs(path_plot)
+#         plt.savefig(os.path.join(path_plot, name) + '.png')  # str(len(labels[labels==1])) +
 
-    plt.close(fig)
+#     plt.close(fig)
 
 
-def plot_two_pointclouds_hag(pc, pc_2, labels=None, labels_2=None, name='', path_plot='', point_size=1, xyz=None, target_class=4,
-                           label_names=['Surrounding', 'Tower', 'Power lines', 'Surrounding', 'Wind turbine']):
-    """# Segmentation labels:
-    # 0 -> ground
-    # 1 -> tower
-    # 2 -> cables
-    # 3 -> surrounding env
-    # 4 -> wind turbines
-    """
+# # def plot_two_pointclouds_hag(pc, pc_2, labels=None, labels_2=None, name='', path_plot='', point_size=1, xyz=None, target_class=4,
+# #                            label_names=['Surrounding', 'Tower', 'Power lines', 'Surrounding', 'Wind turbine']):
+# #     """# Segmentation labels:
+# #     # 0 -> ground
+# #     # 1 -> tower
+# #     # 2 -> cables
+# #     # 3 -> surrounding env
+# #     # 4 -> wind turbines
+# #     """
 
-    # labels = labels.astype(int)
-    fig = plt.figure(figsize=[20, 10])
-    N_CLASSES = len(label_names)
+# #     # labels = labels.astype(int)
+# #     fig = plt.figure(figsize=[20, 10])
+# #     N_CLASSES = len(label_names)
 
-    # colormap
-    viridisBig = plt.cm.get_cmap('viridis', 10)
-    newcolors = viridisBig(np.linspace(0, 0.8, N_CLASSES))
-    newcolors[:1, :] = green
-    newcolors[1:2, :] = purple
-    newcolors[2:3, :] = blue
+# #     # colormap
+# #     viridisBig = plt.cm.get_cmap('viridis', 10)
+# #     newcolors = viridisBig(np.linspace(0, 0.8, N_CLASSES))
+# #     newcolors[:1, :] = green
+# #     newcolors[1:2, :] = purple
+# #     newcolors[2:3, :] = blue
 
-    cmap = ListedColormap(newcolors)
+# #     cmap = ListedColormap(newcolors)
 
-    # =============
-    # First subplot: Labels
-    # =============
-    ax = fig.add_subplot(1, 2, 1, projection='3d')  # xlim=(-1, 1), ylim=(-1, 1) zlim=(0, max(pc[:, 2]))
-    # ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2]*200, c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
-    ax.scatter(pc[:, 0], pc[:, 1], pc[:, 3], c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
+# #     # =============
+# #     # First subplot: Labels
+# #     # =============
+# #     ax = fig.add_subplot(1, 2, 1, projection='3d')  # xlim=(-1, 1), ylim=(-1, 1) zlim=(0, max(pc[:, 2]))
+# #     # ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2]*200, c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
+# #     ax.scatter(pc[:, 0], pc[:, 1], pc[:, 3], c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
 
-    # plt.title(f'Labeled point cloud: {pc.shape[0]} pts - class {target_class}: {len(labels[labels==target_class])} pts')
-    plt.title(f'Ground truth')
+# #     # plt.title(f'Labeled point cloud: {pc.shape[0]} pts - class {target_class}: {len(labels[labels==target_class])} pts')
+# #     plt.title(f'Ground truth')
 
-    # ==============
-    # Second subplot: Predictions
-    # ==============
-    ax = fig.add_subplot(1, 2, 2, projection='3d')# xlim=(-1, 1), ylim=(-1, 1))
-    # ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 2]*200, c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
-    ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 3], c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
+# #     # ==============
+# #     # Second subplot: Predictions
+# #     # ==============
+# #     ax = fig.add_subplot(1, 2, 2, projection='3d')# xlim=(-1, 1), ylim=(-1, 1))
+# #     # ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 2]*200, c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
+# #     ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 3], c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=N_CLASSES-1)
 
-    plt.title(f'Prediction')
+# #     plt.title(f'Prediction')
 
-    name = 'z_' + name + '_' + str(len(labels_2[labels_2==target_class])) +'p' 
-    if xyz is not None:
-        coords= xyz[0, :]
+# #     name = 'z_' + name + '_' + str(len(labels_2[labels_2==target_class])) +'p' 
+# #     if xyz is not None:
+# #         coords= xyz[0, :]
     
-    # Legend
-    # ==============
-    # Dynamically generate legend elements
-    legend_elements = [
-        Line2D([0], [0], marker='o', color='w', label=label_names[i], markerfacecolor=newcolors[i], markersize=10)
-        for i in range(N_CLASSES)
-    ]
+# #     # Legend
+# #     # ==============
+# #     # Dynamically generate legend elements
+# #     legend_elements = [
+# #         Line2D([0], [0], marker='o', color='w', label=label_names[i], markerfacecolor=newcolors[i], markersize=10)
+# #         for i in range(N_CLASSES)
+# #     ]
 
-    ax.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(1.20, 0.5))  # , bbox_to_anchor=(1.04, 0.5)
-    fig.set_dpi(300)
-    fig.tight_layout(pad=0.4)
-    fig.subplots_adjust(right=0.85)
-    if path_plot:
-        # plt.gcf()
-        if not os.path.exists(path_plot):
-            os.makedirs(path_plot)
-        plt.savefig(os.path.join(path_plot, name) + '.png')  # str(len(labels[labels==1])) +
+# #     ax.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(1.20, 0.5))  # , bbox_to_anchor=(1.04, 0.5)
+# #     fig.set_dpi(300)
+# #     fig.tight_layout(pad=0.4)
+# #     fig.subplots_adjust(right=0.85)
+# #     if path_plot:
+# #         # plt.gcf()
+# #         if not os.path.exists(path_plot):
+# #             os.makedirs(path_plot)
+# #         plt.savefig(os.path.join(path_plot, name) + '.png')  # str(len(labels[labels==1])) +
 
-    plt.close(fig)
+# #     plt.close(fig)
 
 
-def plot_two_pointclouds(pc, pc_2, labels=None, labels_2=None, name='', path_plot='', point_size=1, xyz=None):
-    """# Segmentation labels:
-    # 0 -> ground
-    # 1 -> tower
-    # 2 -> cables
-    # 3 -> surrounding env
-    # 4 -> wind turbines
-    """
+# def plot_two_pointclouds(pc, pc_2, labels=None, labels_2=None, name='', path_plot='', point_size=1, xyz=None):
+#     """# Segmentation labels:
+#     # 0 -> ground
+#     # 1 -> tower
+#     # 2 -> cables
+#     # 3 -> surrounding env
+#     # 4 -> wind turbines
+#     """
 
-    # labels = labels.astype(int)
-    fig = plt.figure(figsize=[20, 10])
+#     # labels = labels.astype(int)
+#     fig = plt.figure(figsize=[20, 10])
 
-    # colormap
-    viridisBig = plt.cm.get_cmap('viridis', 10)
-    newcolors = viridisBig(np.linspace(0, 0.8, 5))
-    newcolors[:1, :] = orange
-    newcolors[1:2, :] = purple
-    newcolors[2:3, :] = blue
-    newcolors[3:4, :] = green
-    newcolors[4:5, :] = gray
+#     # colormap
+#     viridisBig = plt.cm.get_cmap('viridis', 10)
+#     newcolors = viridisBig(np.linspace(0, 0.8, 5))
+#     newcolors[:1, :] = orange
+#     newcolors[1:2, :] = purple
+#     newcolors[2:3, :] = blue
+#     newcolors[3:4, :] = green
+#     newcolors[4:5, :] = gray
 
-    cmap = ListedColormap(newcolors)
+#     cmap = ListedColormap(newcolors)
 
-    # =============
-    # First subplot
-    # =============
-    ax = fig.add_subplot(1, 2, 1, projection='3d')  # xlim=(-1, 1), ylim=(-1, 1) zlim=(0, max(pc[:, 2]))
-    ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2], c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=4)
-    # Add per-class counts to title if labels provided
-    try:
-        unique_l, counts_l = np.unique(labels, return_counts=True)
-        counts_l_str = ','.join(f'{int(u)}:{int(c)}' for u, c in zip(unique_l, counts_l))
-        title_left = f'Full point cloud {pc.shape[0]} points | Counts: {counts_l_str}'
-    except Exception:
-        title_left = f'Full point cloud {pc.shape[0]} points'
-    plt.title(title_left)
+#     # =============
+#     # First subplot
+#     # =============
+#     ax = fig.add_subplot(1, 2, 1, projection='3d')  # xlim=(-1, 1), ylim=(-1, 1) zlim=(0, max(pc[:, 2]))
+#     ax.scatter(pc[:, 0], pc[:, 1], pc[:, 2], c=labels, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=4)
+#     # Add per-class counts to title if labels provided
+#     try:
+#         unique_l, counts_l = np.unique(labels, return_counts=True)
+#         counts_l_str = ','.join(f'{int(u)}:{int(c)}' for u, c in zip(unique_l, counts_l))
+#         title_left = f'Full point cloud {pc.shape[0]} points | Counts: {counts_l_str}'
+#     except Exception:
+#         title_left = f'Full point cloud {pc.shape[0]} points'
+#     plt.title(title_left)
 
-    # ==============
-    # Second subplot
-    # ==============
-    ax = fig.add_subplot(1, 2, 2, projection='3d')# xlim=(-1, 1), ylim=(-1, 1))
-    ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 2], c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=4)
+#     # ==============
+#     # Second subplot
+#     # ==============
+#     ax = fig.add_subplot(1, 2, 2, projection='3d')# xlim=(-1, 1), ylim=(-1, 1))
+#     ax.scatter(pc_2[:, 0], pc_2[:, 1], pc_2[:, 2], c=labels_2, s=point_size, marker='o', cmap=cmap, vmin=0, vmax=4)
 
-    if xyz is not None:
-        coords= xyz[0, :]
+#     if xyz is not None:
+#         coords= xyz[0, :]
 
-    try:
-        unique_r, counts_r = np.unique(labels_2, return_counts=True)
-        counts_r_str = ','.join(f'{int(u)}:{int(c)}' for u, c in zip(unique_r, counts_r))
-        title_right = f'Sample {pc_2.shape[0]} points | Counts: {counts_r_str}'
-    except Exception:
-        title_right = f'Sample {pc_2.shape[0]} points'
-    plt.title(title_right)
+#     try:
+#         unique_r, counts_r = np.unique(labels_2, return_counts=True)
+#         counts_r_str = ','.join(f'{int(u)}:{int(c)}' for u, c in zip(unique_r, counts_r))
+#         title_right = f'Sample {pc_2.shape[0]} points | Counts: {counts_r_str}'
+#     except Exception:
+#         title_right = f'Sample {pc_2.shape[0]} points'
+#     plt.title(title_right)
 
-    # Legend
-    # ==============
-    legend_elements = [
-        Line2D([0], [0], marker='o', color='w', label='Tower', markerfacecolor=purple, markersize=10),
-        Line2D([0], [0], marker='o', color='w', label='Power lines', markerfacecolor=blue, markersize=10),
-        # Line2D([0], [0], marker='o', color='w', label='Other tower', markerfacecolor=light_blue, markersize=10),
-        Line2D([0], [0], marker='o', color='w', label='Wind turbine', markerfacecolor=gray, markersize=10),
-        Line2D([0], [0], marker='o', color='w', label='Surrounding', markerfacecolor=green, markersize=10),
-        Line2D([0], [0], marker='o', color='w', label='Ground', markerfacecolor=orange, markersize=10),
-    ]
+#     # Legend
+#     # ==============
+#     legend_elements = [
+#         Line2D([0], [0], marker='o', color='w', label='Tower', markerfacecolor=purple, markersize=10),
+#         Line2D([0], [0], marker='o', color='w', label='Power lines', markerfacecolor=blue, markersize=10),
+#         # Line2D([0], [0], marker='o', color='w', label='Other tower', markerfacecolor=light_blue, markersize=10),
+#         Line2D([0], [0], marker='o', color='w', label='Wind turbine', markerfacecolor=gray, markersize=10),
+#         Line2D([0], [0], marker='o', color='w', label='Surrounding', markerfacecolor=green, markersize=10),
+#         Line2D([0], [0], marker='o', color='w', label='Ground', markerfacecolor=orange, markersize=10),
+#     ]
 
-    ax.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(1.20, 0.5))  # , bbox_to_anchor=(1.04, 0.5)
-    fig.set_dpi(300)
-    fig.tight_layout(pad=0.4)
-    fig.subplots_adjust(right=0.85)
-    if path_plot:
-        # plt.gcf()
-        if not os.path.exists(path_plot):
-            os.makedirs(path_plot)
-        plt.savefig(os.path.join(path_plot, name) + '.png')  # str(len(labels[labels==1])) +
+#     ax.legend(handles=legend_elements, loc='center right', bbox_to_anchor=(1.20, 0.5))  # , bbox_to_anchor=(1.04, 0.5)
+#     fig.set_dpi(300)
+#     fig.tight_layout(pad=0.4)
+#     fig.subplots_adjust(right=0.85)
+#     if path_plot:
+#         # plt.gcf()
+#         if not os.path.exists(path_plot):
+#             os.makedirs(path_plot)
+#         plt.savefig(os.path.join(path_plot, name) + '.png')  # str(len(labels[labels==1])) +
 
-    plt.close(fig)
+#     plt.close(fig)
 
 
 def plot_pointcloud_with_labels_barlow(pc, labels, targets, miou, name, path_plot='', point_size=1):
@@ -628,11 +639,11 @@ def plot_pc_tensorboard(pc, labels_left, tag, step, classes=5, lim_z=None, title
 
     viridisBig = plt.cm.get_cmap('viridis', 10)
     newcolors = viridisBig(np.linspace(0, 0.75, classes))
-    newcolors[0:1, :] = np.array([255 / 256, 165 / 256, 0 / 256, 1])  # orange
-    newcolors[1:2, :] = np.array([0 / 256, 0 / 256, 1, 1])  # blue
-    newcolors[2:3, :] = np.array([256 / 256, 60 / 256, 200 / 256, 1])  # pink
-    newcolors[3:4, :] = np.array([256 / 256, 0 / 256, 50 / 256, 1])  # red
-    newcolors[4:5, :] = np.array([0 / 256, 100 / 256, 10 / 256, 0.8])  # dark green
+    newcolors[0:1, :] = ORANGE 
+    newcolors[1:2, :] = BLUE 
+    newcolors[2:3, :] = PINK 
+    newcolors[3:4, :] = RED 
+    newcolors[4:5, :] = DARK_GREEN
 
     cmap = ListedColormap(newcolors)
 
@@ -908,12 +919,6 @@ def plot_confusion_matrix(preds, targets, classes, normalize=False, title='Confu
     plt.tight_layout()
     plt.ylabel('True label')
     plt.xlabel('Predicted label')
-
-
-import itertools
-import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.colors import LogNorm
 
 def show_confusion_matrix(cm, classes, normalize=False, log_scale=False,
                           title='Confusion matrix', cmap=plt.cm.Blues, fontsize=12, plot_bar=False, save_path=None,

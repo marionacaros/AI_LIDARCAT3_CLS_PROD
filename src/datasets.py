@@ -178,6 +178,21 @@ class vehiclesDataset(data.Dataset):
                     xyz_raw = xyz_raw[keep_mask]
                     ids_raw = ids_raw[keep_mask]
 
+            # If there are still too many points, remove from classes buildings (6, 77) and facades (76) first.
+            if not train and pc.shape[0] > sample_pts:
+                n_excess = pc.shape[0] - sample_pts
+                building_facade_mask = (pc[:, 3] == 6) | (pc[:, 3] == 77) | (pc[:, 3] == 76)
+                building_facade_indices = torch.where(building_facade_mask)[0]
+                if building_facade_indices.numel() > 0:
+                    n_to_remove = min(building_facade_indices.numel(), n_excess)
+                    remove_indices = building_facade_indices[torch.randperm(building_facade_indices.numel())[:n_to_remove]]
+                    keep_mask = torch.ones(pc.shape[0], dtype=torch.bool, device=pc.device)
+                    keep_mask[remove_indices] = False
+                    pc = pc[keep_mask]
+                    #udpate xyz_raw and ids_raw accordingly
+                    xyz_raw = xyz_raw[keep_mask]
+                    ids_raw = ids_raw[keep_mask]
+
             # If there are still too many points, remove from top to bottom (highest z first).
             if pc.shape[0] > sample_pts:
 
@@ -377,10 +392,8 @@ class CAT3Dataset(data.Dataset):
     def __getitem__(self, index):
         """
         :param index: index of the file
-            input dims: x, y, z, class, I, R, G, NIR, NDVI, HAG, point_ID
         :return: pc: [n_points, 5], labels, filename
-            if use_z: out dims: x, y, HAG, z, I, G, B, NDVI
-            else: out dims: x, y, z, I, G, B, NDVI
+           
         """
         filename = self.paths_files[index]
         pc = self.prepare_data(filename)
@@ -390,7 +403,7 @@ class CAT3Dataset(data.Dataset):
         # get labels depending on task
         labels = self.get_labels_segmen(pc, default_class=default_class)
 
-        # out dims: x, y, log(HAG), I, NDVI, is_ground, z [4096, 7]
+        # out dims: x, y, HAG, I, NDVI, is_ground, z [4096, 7]
         pc = torch.cat((pc[:, :2], pc[:, 6:7],  pc[:, 4:6], pc[:, 8:9], pc[:, 2:3]), dim=1)  
         
         # if self.return_xyz:
@@ -470,6 +483,7 @@ class CAT3Dataset(data.Dataset):
         # Filter classes
         mask = ~torch.isin(pc[:, 3], torch.tensor(self.remove_classes, device=pc.device))
         pc = pc[mask]
+        
         if not self.is_train:
             xyz_raw = xyz_raw[mask]
             ids_raw = ids_raw[mask]
@@ -481,7 +495,7 @@ class CAT3Dataset(data.Dataset):
         # local z normalization
         pc[:, 2] = (pc[:, 2] - pc[:, 2].min()) / (pc[:, 2].max() - pc[:, 2].min())
 
-        ground_mask = (pc[:, 3] == 2) | (pc[:, 3] == 8) | (pc[:, 3] == 75) | (pc[:, 3] == 17) # BRIDGES ADDED
+        ground_mask = (pc[:, 3] == 2) | (pc[:, 3] == 8) | (pc[:, 3] == 75)  # BRIDGES REMOVED
 
         # add ground as feature
         is_ground = (ground_mask).unsqueeze(1).float()
@@ -490,8 +504,6 @@ class CAT3Dataset(data.Dataset):
         # make sure intensity and color are in range (0,1)
         pc[:, 4] = torch.clamp(pc[:, 4], 0.0, 1.0)  
         pc[:, 5] = torch.clamp(pc[:, 5], 0.0, 1.0)  # ADDED
-
-        hag = pc[:,6] 
 
         # random sample points if fixed_num_points
         if self.fixed_num_points and pc.shape[0] > sample_pts:
@@ -550,7 +562,7 @@ class CAT3Dataset(data.Dataset):
         Get labels for segmentation
 
         Segmentation labels with ground:
-        0 -> ground (classes 2, 8, 75 i ponts(17))
+        0 -> ground (classes 2, 8, 75 )
         1 -> towers (classe 15)
         2 -> lines (classe 14)
         3 -> wind turbine (classe 68) 
@@ -570,7 +582,7 @@ class CAT3Dataset(data.Dataset):
                 segment_labels[mask] = default_class  # class surr
 
         conditions = [
-            (segment_labels == 2) | (segment_labels == 8) | (segment_labels == 75) | (segment_labels == 17),      # Terreny
+            (segment_labels == 2) | (segment_labels == 8) | (segment_labels == 75),      # Terreny
             (segment_labels == 15),  # towers
             (segment_labels == 14),  # lines
             (segment_labels == 68),  # windturbine

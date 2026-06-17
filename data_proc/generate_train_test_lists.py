@@ -11,8 +11,9 @@ import numpy as np
 path_dict = 'dicts'
 
 # set variables
-path_1="/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3-edicioTorres"
-path_2="/dades/LIDAR/towers_detection/TER-edicioTorres"
+path_1="/dades/LIDAR/towers_detection/LIDARCAT3-TestB09EdicioTorres_80x80_s10_p8k_f32"
+path_2="/dades/LIDAR/towers_detection/LIDARCAT3-edicioTorres_80x80_s10_p8k_f32"
+path_3="/dades/LIDAR/towers_detection/TER-edicioTorres_80x80_s10_p8k_f32"
 
 o_path = 'train_test_files/Lv3Train_towers_80x80_augm3/'
 augm = 3
@@ -26,53 +27,55 @@ paths_lines = []
 paths_wind = []
 train_paths = []
 
-paths_towers = paths_towers + glob.glob(path_1 + '/tower*pt')
-paths_towers = paths_towers + glob.glob(path_2 + '/tower*pt')
-print(f'Example train path: {paths_towers[0]}')
-print(f'Example train path: {paths_towers[-1]}')
+for path in [path_1, path_2, path_3]:
+    if not os.path.exists(path):
+        print(f'Path {path} does not exist. Please check the path and try again.')
+    else:
+        paths_towers = paths_towers + glob.glob(path + '/tower*pt')
+        paths_pc = paths_pc + glob.glob(path + '/pc*pt')
+        paths_lines = paths_lines + glob.glob(path + '/line*pt')
+        paths_wind = paths_wind + glob.glob(path + '/wind*pt')
+        print(f'Example train path: {paths_towers[-1]}')
 
-paths_pc = paths_pc + glob.glob(path_1 + '/pc*pt')
-paths_pc = paths_pc + glob.glob(path_2 + '/pc*pt')
-paths_lines = paths_lines + glob.glob(path_1 + '/line*pt')
-paths_lines = paths_lines + glob.glob(path_2 + '/line*pt')
-paths_wind = paths_wind + glob.glob(path_1 + '/wind*pt')
-paths_wind = paths_wind + glob.glob(path_2 + '/wind*pt')
+# remove 30% of pc without objects to fasten training
+random.shuffle(paths_pc)
 
 len_all = len(paths_pc) + len(paths_wind) + len(paths_lines) + len(paths_towers) 
-print(f'files befor augm: {len_all}')
-
+print(f'files before augmentation: {len_all}')
 print(f'paths_towers: {len(paths_towers)}')
-print(f'paths_pc: {len(paths_pc)}')
 print(f'paths_lines: {len(paths_lines)}')
 print(f'paths_wind: {len(paths_wind)}')
-print('-- ratios --')
-print(f'paths_towers: {round(len(paths_towers)/len_all *100,2)}%')
-print(f'paths_pc: {round(len(paths_pc)/len_all *100,2)}%')
-print(f'paths_lines: {round(len(paths_lines)/len_all *100,2)}%')
-print(f'paths_wind: {round(len(paths_wind)/len_all *100,2)}%')
+print(f'paths_pc: {len(paths_pc)}')
+paths_pc = paths_pc[:int(len(paths_pc)*0.5)]
+print(f'paths_pc: {len(paths_pc)}')
 
 paths_all = paths_towers + paths_lines + paths_wind + paths_pc
-# print(f'Example train path: {paths_all[0]}')
 
 if augm>0:
     for i in range(augm):
         train_paths = train_paths + paths_towers
         train_paths = train_paths + paths_lines
-        train_paths = train_paths + paths_wind
+        train_paths = train_paths + paths_wind 
     train_paths = train_paths + paths_pc
-    print(f'files after augm: {len(train_paths)}')
+    print(f'files after augmentation: {len(train_paths)}')
 
-    paths_all = train_paths + paths_pc
+len_all = len(train_paths)
 
-    
-# tiles= {'all': [], 'train': [], 'val': [], 'test': []}
+print('Ratios:')
+print(f'paths_towers: {round(len(paths_towers * augm)/len_all *100,2)}%')
+print(f'paths_lines: {round(len(paths_lines * augm)/len_all *100,2)}%')
+print(f'paths_wind: {round(len(paths_wind * augm)/len_all *100,2)}%')
+print(f'paths_pc: {round(len(paths_pc)/len_all *100,2)}%')
 
-# for file in paths_all:
-#     s = file.split('_')[-2]  # Extract the block name, e.g. 440650
-#     blockName = int(s[-6:])  # Extract just the block name from the path
-#     file_name = file.split('/')[-1]  # Extract just the filename from the path
+# Dict creation with block names for each partition
+tiles= {'all': [], 'train': [], 'val': [], 'test': []}
 
-#     tiles['all'].append(blockName)
+for file in paths_all:
+    s = file.split('_')[-2]  # Extract the block name, e.g. 440650
+    blockName = int(s[-6:])  # Extract just the block name from the path
+    file_name = file.split('/')[-1]  # Extract just the filename from the path
+
+    # tiles['all'].append(blockName)
 
 # tiles['all'] = list(set(tiles['all']))  # Remove duplicates
 

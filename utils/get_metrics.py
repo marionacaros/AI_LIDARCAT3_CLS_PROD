@@ -14,7 +14,8 @@ def get_iou_obj(pc_preds: torch.LongTensor, targets: torch.LongTensor, label: in
         label (int, optional): The label for which the IoU is calculated. Defaults to 1.
 
     Returns:
-        float: IoU value for the specified label. Returns NaN if division by zero occurs.
+        float: IoU value for the specified label. Returns NaN if the label is absent
+            from both predictions and targets.
     """
     # get IoU
     corrects = pc_preds == targets
@@ -23,7 +24,7 @@ def get_iou_obj(pc_preds: torch.LongTensor, targets: torch.LongTensor, label: in
     tp = (corrects & (pc_preds == label)).sum().item()
     fp = detected_positive - tp
 
-    # Handle division by zero
+    # Handle division by zero / empty union
     if gt_positive + fp == 0:
         iou_obj = torch.nan
     else:
@@ -41,7 +42,7 @@ def get_iou_np(pc_preds, targets, label = 1):
         label (int, optional): The label for which the IoU is calculated. Defaults to 1.
 
     Returns:
-        float: IoU value for the specified label. Returns NaN if division by zero occurs or IoU is 0.
+        float: IoU value for the specified label. Returns NaN if division by zero occurs.
     """
     # get IoU
     corrects = pc_preds == targets
@@ -50,16 +51,13 @@ def get_iou_np(pc_preds, targets, label = 1):
     tp = np.count_nonzero(corrects & (pc_preds == label))
     fp = detected_positive - tp
 
-    # Handle division by zero
+    # Handle division by zero / empty union
     if gt_positive + fp == 0:
         iou_obj = np.nan
     else:
         iou_obj = tp / (gt_positive + fp)
 
-    if iou_obj == 0.:
-        iou_obj = np.nan
-
-    return iou_obj*100
+    return iou_obj * 100
 
 
 def get_accuracy(preds, targets, metrics):
