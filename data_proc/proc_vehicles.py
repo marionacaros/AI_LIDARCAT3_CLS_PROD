@@ -83,13 +83,14 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, 
-                        default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
+                        # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
                         # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
                         # default = '/mnt/lidar_BK/LAZ_L3v1_Backup',
-                        # default = '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_L3_Rotondes_Parquings',
+                        default = '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_L3_Rotondes_Parquings',
                         help='input directory where LAZ files are stored')
     parser.add_argument('--out_path', 
-                        default='/dades/LIDAR/vehicle_detection/TRAIN-TERLIDAR-L3-VEHICLES_filtratUrbaBuffer30m',
+                        # default='/dades/LIDAR/vehicle_detection/TRAIN-TERLIDAR-L3-VEHICLES_filtratUrbaBuffer30m',
+                        default='/dades/LIDAR/vehicle_detection/ROTONDES_PARQUINGS_VEHICLES',
                         # default='/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m_f64',
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFERENCIA-VEHICLES_terresEbre_filtratUrbaB30m_f64',
                         type=str,  help='output directory where processed files are stored')
@@ -98,16 +99,16 @@ def main():
     parser.add_argument('--max_height', type=float, default=50.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
     parser.add_argument('--num_cpus', type=int, default=4, help='number of CPUs for multiprocessing')
-    parser.add_argument('--store_double', action='store_false', help='store tensors as double precision')
+    parser.add_argument('--store_double', action='store_true', help='store tensors as double precision')
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
                         default='VEHICLES')
-    parser.add_argument('--not_use_urban_mask',  action='store_false', help='use urban mask for filtering')
+    parser.add_argument('--no_urban_mask',  action='store_true', help='use urban mask for filtering')
 
     args = parser.parse_args()
     start_time = time.time()
 
     global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, MAX_H, STRIDE, NO_URBAN_MASK
-    NO_URBAN_MASK = args.not_use_urban_mask
+    NO_URBAN_MASK = args.no_urban_mask
     NUM_CPUS = args.num_cpus
     STORE_DOUBLE = args.store_double
     DATASET_NAME = args.dataset_name
@@ -121,7 +122,9 @@ def main():
 
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
     logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')
-    logging.info(f'Overlap: {args.stride} m. moving {STRIDE} m.')
+    logging.info(f'NO_URBAN_MASK: {NO_URBAN_MASK}')
+    logging.info(f'OVERLAP: {args.stride} m. moving {STRIDE} m.')
+    logging.info(f'Input path: {args.in_path}')
     logging.info(f'Output path: {args.out_path}')
     logging.info(f'Num of files: {len(files)}')
 

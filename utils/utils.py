@@ -13,7 +13,7 @@ import math
 
 from src.models.pointnet2_sem_seg import *
 import logging
-from prettytable import PrettyTable
+# from prettytable import PrettyTable
 
 
 # -----------------------------------------------------------------------------------------------------------------------------
@@ -473,16 +473,16 @@ def load_model(model_checkpoint, n_classes,  n_feat=7, device='cuda'):
     logging.info(f"Number of points: {number_of_points}")
     logging.info(f'Model trained for {epochs} epochs')
 
-    table = PrettyTable(["Modules", "Parameters"])
-    total_params = 0
-    for name_param, parameter in model.named_parameters():
-        # if not parameter.requires_grad: continue
-        # parameter.requires_grad = False # Freeze all layers
-        params = parameter.numel()
-        table.add_row([name_param, params])
-        total_params += params
-    # print(table)
-    logging.info(f"Total Trainable Params: {total_params}")
+    # table = PrettyTable(["Modules", "Parameters"])
+    # total_params = 0
+    # for name_param, parameter in model.named_parameters():
+    #     # if not parameter.requires_grad: continue
+    #     # parameter.requires_grad = False # Freeze all layers
+    #     params = parameter.numel()
+    #     table.add_row([name_param, params])
+    #     total_params += params
+    # # print(table)
+    # logging.info(f"Total Trainable Params: {total_params}")
     logging.info('----------------------------------------')
 
     return model
