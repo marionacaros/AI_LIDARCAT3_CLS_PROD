@@ -91,7 +91,7 @@ def test(output_dir,
             file_name = file_name[0].split('/')[-1].split('.')[0]  # pc_B23_ETehpt421601_w212
             # tile = file_name.split('_')[-2]
 
-            pc = pointcloud.to(DEVICE)  # z is not used for prediction
+            pc = pointcloud.to(DEVICE) 
             pc = pc.transpose(2, 1) # [batch, 4096, 8] -> [batch, 8, 4096]
 
             # get logits from model

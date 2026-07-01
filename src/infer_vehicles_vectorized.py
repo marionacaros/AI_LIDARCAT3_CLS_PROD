@@ -21,20 +21,19 @@ import csv
 torch.multiprocessing.set_sharing_strategy('file_system')
 
 
-def infer(output_dir,
+def infer(
          number_of_workers,
          model,
          batch_size,
          list_files,
          n_points,
-         store=True,
          plot_objects=False,
-         device='cuda'):
+         device='cuda',
+         hag_thresh=4.):
     
     model = model.eval()
     torch.backends.cudnn.benchmark = True  # Enable cuDNN auto-tuning for faster inference
 
-    cuda_mem = 0
     MAX_ID = 500_000_000
 
     # Initialize dataset
@@ -43,7 +42,7 @@ def infer(output_dir,
                                             files=list_files,
                                             fixed_num_points=True,
                                             return_coord=True,
-                                            remove_classes=[], # ADD CLASSES TO REMOVE
+                                            remove_classes=[135.], # ADD CLASSES TO REMOVE
                                             max_id = MAX_ID,
                                             hag_log_alpha=HAG_LOG_ALPHA,)
     
@@ -70,7 +69,7 @@ def infer(output_dir,
             
             file_name = file_name[0].split('/')[-1].split('.')[0]
 
-            pc = pointcloud[:,:,:-1].to(device) # we leave z out
+            pc = pointcloud.to(device) # we leave z out
             pc = pc.transpose(2, 1) # [batch, 4096, 11] -> [batch, 11, 4096]
             
             # get logits from model
@@ -85,7 +84,7 @@ def infer(output_dir,
 
             preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_OBJ)
 
-            preds = rm_vehicles_above_threshold(preds, pc, threshold=0.08)  # Adjust threshold as needed based on validation results
+            preds = rm_vehicles_above_threshold(preds, pc, threshold=hag_thresh, max_hag=50.)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------
          
             # one hot encoding
@@ -160,34 +159,30 @@ def infer(output_dir,
 ####################################################### main #######################################################################################################3
 
 if __name__ == '__main__':
-    # import cProfile
-    # import pstats
-
-    # profiler = cProfile.Profile()
-    # profiler.enable()
 
     start_time = time.time()
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--output_dir', type=str,
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE/infer_LASv14',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE/infer_modelv2_thresh5m_LASv14',
                         help='output directory')
     parser.add_argument('--n_workers', type=int, default=0, help='number of workers for the dataloader')
     parser.add_argument('--n_sampled_p', type=int, default=4096, help='number of points per point cloud')
-    parser.add_argument('--model_checkpoint', type=str,
-                        default='src/checkpoints/0526-1134feat4.pth',
-                        help='models checkpoint path')
+    parser.add_argument('--model_checkpoint', type=str, help='model checkpoint path',
+                        # default='src/checkpoints/0526-1134feat4.pth',
+                        default='src/checkpoints/best/0607-0940znorm_e230.pth')
     parser.add_argument('--paths_list_files', type=str,
                         # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
                         default='train_test_files/infer_vehicles_25x25_urbanBuffer30m')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
-    parser.add_argument('--batch_size', type=int, default=64, help='batch size for testing')
+    parser.add_argument('--batch_size', type=int, default=32, help='batch size for testing')
+    parser.add_argument('--HAG_threshold', type=int, default=5, help='threshold for HAG filtering of vehicles')
+    parser.add_argument('--las_version', type=str, default='1.4', help='LAS version for output file (1.2 or 1.4)')
     
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                         level=logging.DEBUG, datefmt='%Y-%m-%d %H:%M:%S')
 
-    
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
 
@@ -199,15 +194,15 @@ if __name__ == '__main__':
     
     with open(test_files_path, 'r') as f:
         test_files = f.read().splitlines()
-        # /dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m/pc_TER-VEHICLES_438656_ICGC_w3737.pt
-        # '/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m/pc_INF-VEHICLES_L3v1ETOHca423578_w396.pt'
+        # /dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m/pc_TERLIDAR-VEHICLES_filtratUrbaBuffer30m_438652_ICGC_w804.pt
+        # /dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m/pc_INFERENCIA-VEHICLES_filtratUrbaBuffer30m_L3v1ETOHca423577_w1856.pt
     
     DATASET = 'VEHICLES'
     logging.info(f'DATASET: {DATASET}')
 
     # load model
     model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
-    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=4)
+    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=N_FEATURES, device=args.device)
     MODEL_NAME = os.path.basename(model_checkpoint_abs).split(':')[0].split('.')[0]
 
     if not os.path.exists(args.output_dir):
@@ -218,7 +213,7 @@ if __name__ == '__main__':
     in_path = test_files[0].split('pc_')[0]  # Get the directory path from the first file
 
     # list of tiles
-    tiles = list(set([path_f.split('/')[-1].split('_')[2] for path_f in test_files]))
+    tiles = list(set([path_f.split('/')[-1].split('_')[3] for path_f in test_files]))
     logging.info(f"Number of tiles: {len(tiles)}")
     tiles.sort()
 
@@ -243,21 +238,21 @@ if __name__ == '__main__':
         test_files = glob.glob(os.path.join(in_path, '*' + tile + '*.pt'))
 
         # infer class predictions
-        xyz_tile, counts = infer(args.output_dir,
+        xyz_tile, counts = infer(
                                 args.n_workers,
                                 model,
-                                batch_size=args.batch_size,
+                                args.batch_size,
+                                device=args.device,   
                                 list_files=test_files,
                                 n_points=args.n_sampled_p,
-                                store=True,
+                                hag_thresh=args.HAG_threshold,
                                 plot_objects=False,
-                                device=args.device   
                                 )
         
         if xyz_tile is not None:
             # store las
             out_filename = tile + '.las'
-            store_las_vehicles(xyz_tile[:, 1:5], args.output_dir, out_filename,out_class=64)
+            store_las_vehicles(xyz_tile[:, 1:5], args.output_dir, out_filename, out_class=64, las_version=args.las_version)
             found_obj=True
 
         # tile name, time, len(test_files), vehicle subtiles, found_obj

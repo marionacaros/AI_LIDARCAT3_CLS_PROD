@@ -15,8 +15,10 @@ path_1="/dades/LIDAR/towers_detection/LIDARCAT3-TestB09EdicioTorres_80x80_s10_p8
 path_2="/dades/LIDAR/towers_detection/LIDARCAT3-edicioTorres_80x80_s10_p8k_f32"
 path_3="/dades/LIDAR/towers_detection/TER-edicioTorres_80x80_s10_p8k_f32"
 
-o_path = 'train_test_files/Lv3Train_towers_80x80_augm3/'
-augm = 3
+augm = 6
+o_path = 'train_test_files/Lv3Train_towers_80x80_augm'+str(augm)+'/'
+print(f'Output path: {o_path}')
+
 
 if not os.path.exists(o_path):
     os.makedirs(o_path)
@@ -37,7 +39,7 @@ for path in [path_1, path_2, path_3]:
         paths_wind = paths_wind + glob.glob(path + '/wind*pt')
         print(f'Example train path: {paths_towers[-1]}')
 
-# remove 30% of pc without objects to fasten training
+# remove 60% of pc without objects to fasten training
 random.shuffle(paths_pc)
 
 len_all = len(paths_pc) + len(paths_wind) + len(paths_lines) + len(paths_towers) 
@@ -46,7 +48,7 @@ print(f'paths_towers: {len(paths_towers)}')
 print(f'paths_lines: {len(paths_lines)}')
 print(f'paths_wind: {len(paths_wind)}')
 print(f'paths_pc: {len(paths_pc)}')
-paths_pc = paths_pc[:int(len(paths_pc)*0.5)]
+paths_pc = paths_pc[:int(len(paths_pc)*0.4)]
 print(f'paths_pc: {len(paths_pc)}')
 
 paths_all = paths_towers + paths_lines + paths_wind + paths_pc

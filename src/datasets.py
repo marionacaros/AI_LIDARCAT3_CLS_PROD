@@ -6,6 +6,7 @@ import math
 import logging
 from utils.utils_plot import *
 import os
+import csv
 
 logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                     level=logging.INFO,
@@ -345,12 +346,15 @@ class CAT3Dataset(data.Dataset):
                  return_xyz=False,
                  use_z=False,
                  use_windturbine=True,
-                 store_filtered_paths=None,
-                 check_files=False,
                  is_train=True,
                  add_noise_to_pc=False,
                  remove_classes=[],
-                 sample_below2m=False
+                 color_dropout=0.0,
+                 sample_below2m=False,
+                 default_class = 4,
+                 check_files = True,
+                 filtered_paths_filename='filtered_files.txt'
+
                  ):
 
         self.task = task
@@ -365,26 +369,37 @@ class CAT3Dataset(data.Dataset):
         self.is_train = is_train
         self.add_noise_to_pc=add_noise_to_pc
         self.remove_classes = remove_classes
+        self.color_dropout = color_dropout
+        self.transform = PointCloudTransform(is_train=self.is_train, color_dropout=self.color_dropout)
+        self.default_class = default_class  # classe Altres
 
-        # if check_files:
-        #     print(f'Num files before height filtering = {len(self.paths_files)}')
-        #     # Filter out files with short height point clouds or not enough points
-        #     self.paths_files = [
-        #         file for file in self.paths_files
-        #         if not self._is_short(file)
-        #     ]
-        #     print(f'Num files after height filtering = {len(self.paths_files)}')
+
+        if check_files:
+
+            files_path = 'train_test_files/filtered_Lv3Train_towers_80x80_augm6'
             
-        #     if store_filtered_paths:
-        #         print(f'Length stored files: {len(self.paths_files)}')
+            print(f'Num files before height filtering = {len(self.paths_files)}')
+            
+            # 1. Safely create the directory if it doesn't exist (fixed the path check)
+            os.makedirs(files_path, exist_ok=True)
+            
+            filtered_files = []
+            out_file = os.path.join(files_path, filtered_paths_filename)
 
-        #         if not os.path.exists(os.path.dirname(store_filtered_paths)):
-        #             os.makedirs(os.path.dirname(store_filtered_paths))
+            # 2. Open the file once, and do everything inside a single loop
+            with open(out_file, 'a', newline='') as fid:
+                writer = csv.writer(fid)
+                
+                for file in self.paths_files:
+                    # Filter condition
+                    if not self.check_file(file):
+                        filtered_files.append(file)
+                        writer.writerow([file])
 
-        #         with open(store_filtered_paths, 'a') as fid:
-        #             writer = csv.writer(fid)
-        #             for file in self.paths_files:
-        #                 writer.writerow([file],)
+            # 3. Update your class variable and print the final count
+            self.paths_files = filtered_files
+            print(f'Num files after height filtering = {len(self.paths_files)}')
+
 
     def __len__(self):
         return len(self.paths_files)
@@ -392,35 +407,26 @@ class CAT3Dataset(data.Dataset):
     def __getitem__(self, index):
         """
         :param index: index of the file
-        :return: pc: [n_points, 5], labels, filename
+        :return: pc: [n_points, 7], labels, filename
            
         """
         filename = self.paths_files[index]
-        pc = self.prepare_data(filename)
-
-        default_class = 4  # classe Altres
+        pc = self.prepare_data(filename)  # [n_points, 10]
 
         # get labels depending on task
-        labels = self.get_labels_segmen(pc, default_class=default_class)
+        labels = self.get_labels_segmen(pc)  # [n_points]
 
         # out dims: x, y, HAG, I, NDVI, is_ground, z [4096, 7]
-        pc = torch.cat((pc[:, :2], pc[:, 6:7],  pc[:, 4:6], pc[:, 8:9], pc[:, 2:3]), dim=1)  
+        # pc = torch.cat((pc[:, :2], pc[:, 6:7],  pc[:, 4:6], pc[:, 8:9], pc[:, 2:3]), dim=1)  
+        pc = torch.cat((pc[:, :2], pc[:, 6:7],  pc[:, 4:6], pc[:, 2:3]), dim=1)  
         
-        # if self.return_xyz:
-        #     return pc, labels, filename, xyz
+        # Apply rotation transform
+        pc = self.transform(pc)
+
+        # Guarantee labels are Long tensors for CrossEntropyLoss
+        labels = labels.to(torch.long)
 
         return pc, labels, filename
-
-
-    def _is_short(self, filename):
-        """
-        Helper function to check if a file corresponds to a short sample.
-        :param filename: Path to the file.
-        :return: True if files needs to be filtered out, False otherwise.
-        """
-        remove_file = self.check_file(filename)
-        return remove_file
-    
 
     def check_file(self, point_file):
         """
@@ -431,18 +437,16 @@ class CAT3Dataset(data.Dataset):
         with open(point_file, 'rb') as f:
             pc = torch.load(f)
 
-        pc = pc[~np.isin(pc[:, 3], self.remove_classes)]
+        pc = pc[~torch.isin(pc[:, 3], torch.tensor(self.remove_classes))]
 
         if pc.shape[0] < self.n_points:
             remove = True
             return remove
         
         # Check if max height is short so no objects can be there
-        if pc[:,10].max()*200 < 5:
+        if pc[:, 8].max()*200 < 5:
             remove = True
-
-        # if pc[:,10].max()*200 > 200:
-            # print(f'Outlier at max height: {pc[:,10].max()*200} meters')
+            print(f'removed {point_file}')
 
         return remove
 
@@ -495,27 +499,27 @@ class CAT3Dataset(data.Dataset):
         # local z normalization
         pc[:, 2] = (pc[:, 2] - pc[:, 2].min()) / (pc[:, 2].max() - pc[:, 2].min())
 
-        ground_mask = (pc[:, 3] == 2) | (pc[:, 3] == 8) | (pc[:, 3] == 75)  # BRIDGES REMOVED
+        # ground_mask = (pc[:, 3] == 2) | (pc[:, 3] == 8) | (pc[:, 3] == 75)  # no bridges considered as ground here
 
-        # add ground as feature
-        is_ground = (ground_mask).unsqueeze(1).float()
-        pc = torch.cat((pc, is_ground), dim=1)
+        # # add ground as feature
+        # is_ground = (ground_mask).unsqueeze(1).float()
+        # pc = torch.cat((pc, is_ground), dim=1)
 
-        # make sure intensity and color are in range (0,1)
+        # make sure intensity and NDVI are in range (0,1)
         pc[:, 4] = torch.clamp(pc[:, 4], 0.0, 1.0)  
         pc[:, 5] = torch.clamp(pc[:, 5], 0.0, 1.0)  # ADDED
 
-        # random sample points if fixed_num_points
-        if self.fixed_num_points and pc.shape[0] > sample_pts:
-            sampling_indices = random.sample(range(pc.shape[0]), sample_pts)
-            pc = pc[sampling_indices, :]
+        # Sampling and Randperm
+        num_existing_points = pc.shape[0]
+        
+        if num_existing_points >= self.n_points:
+            # Randomly sample 4096 without replacement
+            random_indices = torch.randperm(num_existing_points)[:self.n_points]
+        else:
+            # Fallback: if a cloud has fewer than 4096 points, sample with replacement
+            random_indices = torch.randint(0, num_existing_points, (self.n_points,))
             
-        # duplicate points if needed
-        elif self.fixed_num_points and pc.shape[0] < sample_pts:
-            points_needed = sample_pts - pc.shape[0]
-            rdm_list = torch.randint(0, pc.shape[0], (points_needed,), device=pc.device)
-            extra_points = pc[rdm_list, :]
-            pc = torch.cat([pc, extra_points], dim=0)
+        pc = pc[random_indices, :]
             
         return pc
     
@@ -536,28 +540,7 @@ class CAT3Dataset(data.Dataset):
         return pc
     
 
-    def add_noise(self, points, num_points=3000):
-        """
-        Add synthetic noise to the point cloud
-        Number of noise points (class=104) in original point clouds of 80x80m is in range 2000-5000 pts
-        :param points: [n_points, 12]
-        :param num_points: number of points to add noise
-        :return: points with noise [n_points, 3]
-        """
-        # Generate noise for all features
-        noise = np.random.rand(num_points, points.shape[1])  # Values between 0 and 1
-
-        # Modify feature 4 and 10 to have noise between 0 and 0.1
-        noise[:, 4] *= 0.1  
-        noise[:, 10] *= 0.1  
-
-        # Concatenate noise as new points
-        points_with_noise = np.vstack((points, noise))  # Shape [original_n + num_points, 12]
-
-        return points_with_noise
-
-
-    def get_labels_segmen(self, pointcloud, default_class=4):
+    def get_labels_segmen(self, pointcloud):
         """
         Get labels for segmentation
 
@@ -576,22 +559,56 @@ class CAT3Dataset(data.Dataset):
 
         if self.is_train:
             # Remove small towers 
-            mask = (segment_labels == 15)  
-            if 0 < mask.sum() < 6:  
+            mask = (segment_labels == 15.)  
+            if 0 < mask.sum() < 10:  
                 # plot_3d_legend(pointcloud, segment_labels, name=name, point_size=1, directory='figures', set_figsize=[10, 10])
-                segment_labels[mask] = default_class  # class surr
+                segment_labels[mask] = self.default_class  # class surr
+            
+            # Remove scattered cables 
+            mask_lines = (segment_labels == 14.)  
+            if 0 < mask_lines.sum() < 4:  
+                # plot_3d_legend(pointcloud, segment_labels, name=name, point_size=1, directory='figures', set_figsize=[10, 10])
+                segment_labels[mask_lines] = self.default_class  # class surr
 
-        conditions = [
-            (segment_labels == 2) | (segment_labels == 8) | (segment_labels == 75),      # Terreny
-            (segment_labels == 15),  # towers
-            (segment_labels == 14),  # lines
-            (segment_labels == 68),  # windturbine
-        ]
-        choices = [0, 1, 2, 3]
+        # Create an empty tensor filled with the default class
+        final_labels = torch.full_like(segment_labels, self.default_class, dtype=torch.long)
 
-        # Default choice for other classes not interested other towers + vegetation + buildings
-        segment_labels = np.select(conditions, choices, default=default_class)
+        # Apply conditions using PyTorch masking
+        final_labels[(segment_labels == 2) | (segment_labels == 8) | (segment_labels == 75)] = 0 # Terreny
+        final_labels[segment_labels == 15] = 1 # Towers
+        final_labels[segment_labels == 14] = 2 # Lines
+        final_labels[segment_labels == 68] = 3 # Wind turbines
 
-        return segment_labels
+        return final_labels
 
+
+
+class PointCloudTransform:
+    def __init__(self, is_train=True, color_dropout=0.0):
+        self.is_train = is_train
+        self.color_dropout = color_dropout # Pass this in during initialization
+
+    def __call__(self, pc):
+        """
+        Args:
+            pc (torch.Tensor): Shape [N, features]
+        Returns:
+            pc (rotated and transposed)
+        """
+        # 1. Point Cloud Rotation (Only applied during training data augmentation)
+        if self.is_train:
+            # point cloud rotation
+            pc[:, :3] = rotate_point_cloud_z(pc[:, :3])
+
+        # 2. Transpose to match PointNet expected input [Features, Points]
+        # In unbatched mode, it's [N, C] -> [C, N], so we swap dim 1 and 0
+        pc = pc.transpose(1, 0)
+
+        # 3. Color Dropout (Applied AFTER transpose so features are dim 0)
+        if self.is_train and self.color_dropout > 0:
+            if random.random() < self.color_dropout:
+                # Features are now the first dimension, so we zero out indices 4 and 5
+                pc[4:6, :] = 0
+        
+        return pc
     

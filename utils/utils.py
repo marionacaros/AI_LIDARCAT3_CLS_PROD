@@ -4,11 +4,11 @@ import torch
 import torch.nn.functional as F
 from progressbar import progressbar
 import os
-import pickle
+# import pickle
 import laspy
-from sklearn.neighbors import KDTree, NearestNeighbors
+# from sklearn.neighbors import KDTree, NearestNeighbors
 import random
-from scipy.spatial import cKDTree
+# from scipy.spatial import cKDTree
 import math
 
 from src.models.pointnet2_sem_seg import *
@@ -1251,7 +1251,8 @@ def store_las(array, output_dir, f_name='predictions.las'):
     # Define the output file path
     las.write(os.path.join(output_dir, f_name))
 
-def store_las_vehicles(array, output_dir, f_name='predictions.las',out_class=64):
+
+def store_las_vehicles(array, output_dir, f_name='predictions.las', out_class=64, las_version="1.4"):
     """
     Store LAS file
     To open with Terrassolid -> version = "1.2" point_format=3
@@ -1268,7 +1269,7 @@ def store_las_vehicles(array, output_dir, f_name='predictions.las',out_class=64)
     classes[classes==1]=out_class # vehicle class in las format
 
     # Create a new header
-    if classes.max() > 31:
+    if las_version == "1.4":
         header = laspy.LasHeader(point_format=6, version="1.4")
     else:
         header = laspy.LasHeader(point_format=3, version="1.2")

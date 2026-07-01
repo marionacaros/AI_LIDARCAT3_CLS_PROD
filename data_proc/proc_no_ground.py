@@ -229,7 +229,8 @@ def split_pointcloud(f):
                                 if len_pc > 1000:
 
                                     pc_w = preprocessing(pc_w, max_h=MAX_H, n_points=N_POINTS, max_points=MAX_N_PTS)  # [points, 12]
-                                    pc_w = np.hstack((pc_w[:, :5], pc_w[:, 9:])) # keep only x,y,z,class,intensity,ndvi,hag,point_id
+                                    # keep only x,y,z,class,intensity,ndvi,hag,point_id
+                                    pc_w = np.hstack((pc_w[:, :5], pc_w[:, 9:])) 
 
                                     if pc_w.shape[0] >= N_POINTS:
                                         out_fileName = os.path.join(OUT_PATH, fileName)

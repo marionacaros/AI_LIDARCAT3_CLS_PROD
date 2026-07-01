@@ -1,7 +1,12 @@
 import argparse
 from tqdm import tqdm
 import sys
-sys.path.append('/home/m.caros/work/3DSemanticSegmentation')
+import os
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
+sys.path.insert(0, PROJECT_ROOT)
+
 from utils.utils import *
 import time
 import multiprocessing
@@ -79,19 +84,22 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, 
                         # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
-                        default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
+                        # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
+                        default = '/mnt/lidar_BK/LAZ_L3v1_Backup',
                         help='input directory where LAZ files are stored')
     parser.add_argument('--out_path', 
                         # default='/dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m',
-                        default='/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m',
+                        # default='/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m_f64',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFERENCIA-VEHICLES_terresEbre_filtratUrbaB30m_f64',
                         type=str,  help='output directory where processed files are stored')
     parser.add_argument('--w_size', type=int, default=25)
     parser.add_argument('--stride', default=5, type=int)
     parser.add_argument('--max_height', type=float, default=50.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
-    parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
+    parser.add_argument('--num_cpus', type=int, default=4, help='number of CPUs for multiprocessing')
     parser.add_argument('--store_double', action='store_false', help='store tensors as double precision')
-    parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-EdicioTorres', help='dataset name used in output filenames')
+    parser.add_argument('--dataset_name', type=str, 
+                        default='LIDARCAT3-EBRE-VEHICLES', help='dataset name used in output filenames')
 
     args = parser.parse_args()
     start_time = time.time()
@@ -109,6 +117,7 @@ def main():
     files = collect_input_files(args.in_path)
 
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
+    logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')
     logging.info(f'Overlap: {args.stride} m. moving {STRIDE} m.')
     logging.info(f'Output path: {args.out_path}')
     logging.info(f'Num of files: {len(files)}')
