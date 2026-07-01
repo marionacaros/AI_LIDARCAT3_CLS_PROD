@@ -32,7 +32,7 @@ from utils_proc import (
 
 DEBUG_SAVE_MAX_BLOCKS = 0
 SAVED_DEBUG_BLOCKS = 0
-GET_STATS=True
+GET_STATS=False
 
 """
 Point cloud feature description (columns in `pc` / `pc_w` arrays)
@@ -78,33 +78,36 @@ def main():
     Last version of preporcessing
     All LAS files must have Distance attribute
    
-    Output is tensor containing: x,y,z,class,I,R,G,B,NIR,NDVI,HAG
+    Output is tensor containing: x,y,z,class,intensity,ndvi,hag,point_id
     """
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, 
-                        # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
+                        default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
                         # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
-                        default = '/mnt/lidar_BK/LAZ_L3v1_Backup',
+                        # default = '/mnt/lidar_BK/LAZ_L3v1_Backup',
+                        # default = '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_L3_Rotondes_Parquings',
                         help='input directory where LAZ files are stored')
     parser.add_argument('--out_path', 
-                        # default='/dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m',
+                        default='/dades/LIDAR/vehicle_detection/TRAIN-TERLIDAR-L3-VEHICLES_filtratUrbaBuffer30m',
                         # default='/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m_f64',
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFERENCIA-VEHICLES_terresEbre_filtratUrbaB30m_f64',
+                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFERENCIA-VEHICLES_terresEbre_filtratUrbaB30m_f64',
                         type=str,  help='output directory where processed files are stored')
-    parser.add_argument('--w_size', type=int, default=25)
-    parser.add_argument('--stride', default=5, type=int)
+    parser.add_argument('--w_size', type=int, default=25, help='window size in meters')
+    parser.add_argument('--stride', default=10, type=int, help='overlap window in meters')
     parser.add_argument('--max_height', type=float, default=50.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
     parser.add_argument('--num_cpus', type=int, default=4, help='number of CPUs for multiprocessing')
     parser.add_argument('--store_double', action='store_false', help='store tensors as double precision')
-    parser.add_argument('--dataset_name', type=str, 
-                        default='LIDARCAT3-EBRE-VEHICLES', help='dataset name used in output filenames')
+    parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
+                        default='VEHICLES')
+    parser.add_argument('--not_use_urban_mask',  action='store_false', help='use urban mask for filtering')
 
     args = parser.parse_args()
     start_time = time.time()
 
-    global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, MAX_H, STRIDE
+    global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, MAX_H, STRIDE, NO_URBAN_MASK
+    NO_URBAN_MASK = args.not_use_urban_mask
     NUM_CPUS = args.num_cpus
     STORE_DOUBLE = args.store_double
     DATASET_NAME = args.dataset_name
@@ -432,15 +435,18 @@ def split_pointcloud(f):
                     bool_w = np.logical_and(bool_w_x, bool_w_y)
                     i_w += 1
 
-                    # comparar amb mascara cobertes, guardar si > 10 % . llegir amb rasterio tros de la finestra per window.
-                    window = proc_utils.rasterio.windows.from_bounds(x_min_W, y_min_W, x_max_W, y_max_W, src_mask.transform)
-                    mask_chunk = src_mask.read(1, window=window)
+                    if NO_URBAN_MASK:
+                        mask_ratio_ones=1
+                    else:    
+                        # comparar amb mascara cobertes, guardar si > 10 % . llegir amb rasterio tros de la finestra per window.
+                        window = proc_utils.rasterio.windows.from_bounds(x_min_W, y_min_W, x_max_W, y_max_W, src_mask.transform)
+                        mask_chunk = src_mask.read(1, window=window)
                     
-                    if mask_chunk.size == 0:
-                        logging.warning(f"Mask chunk is empty for block {i_w} in file {f_name}. Skipping block.")
-                        continue
+                        if mask_chunk.size == 0:
+                            logging.warning(f"Mask chunk is empty for block {i_w} in file {f_name}. Skipping block.")
+                            continue
 
-                    mask_ratio_ones = np.mean(mask_chunk == 1)
+                        mask_ratio_ones = np.mean(mask_chunk == 1)
 
                     if any(bool_w) and mask_ratio_ones > 0.001 : 
                         pc_w = pc[:, bool_w]
@@ -478,7 +484,9 @@ def split_pointcloud(f):
                         if save_block:
                             file_prefix = 'vehicle_' if is_vehicle_block else 'pc_'
                             fileName = file_prefix + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
-                            pc_w = np.hstack((pc_w[:, :5], pc_w[:, 9:])) # keep only x,y,z,class,intensity,ndvi,hag,point_id
+
+                            # keep only x,y,z,class,intensity,ndvi,hag,point_id
+                            pc_w = np.hstack((pc_w[:, :5], pc_w[:, 9:])) 
                             save_point_block(pc_w, fileName)
     
     return las_info_files
