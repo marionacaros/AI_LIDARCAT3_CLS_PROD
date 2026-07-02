@@ -5,7 +5,6 @@ import time
 from torch.utils.tensorboard import SummaryWriter
 import logging
 import datetime
-# from prettytable import PrettyTable
 import random
 import sys
 import wandb
@@ -123,7 +122,7 @@ def train(
                                 fixed_num_points=True,
                                 use_z=True,
                                 is_train=True,
-                                remove_classes=[6, 76, 77, 135, 12], # taulat, façanes, soroll
+                                remove_classes=[6, 76, 77, 135, 12], # taulat, façanes, soroll, solapament
                                 sample_below2m=False,
                                 color_dropout=COLOR_DROPOUT,
                                 check_files=False
@@ -168,17 +167,6 @@ def train(
 
     pointnet = pointnet.apply(weights_init)
     pointnet = pointnet.apply(inplace_relu)
-
-    # print models and parameters
-    # table = PrettyTable(["Modules", "Parameters"])
-    # total_params = 0
-    # for name, parameter in pointnet.named_parameters():
-    #     if not parameter.requires_grad: continue
-    #     params = parameter.numel()
-    #     table.add_row([name, params])
-    #     total_params += params
-    # print(table)
-    # logging.info(f"Total Trainable Params: {total_params}")
 
     # optimizer AdamW
     # optimizer = optim.AdamW(pointnet.parameters(), lr=learning_rate, betas=(0.9, 0.999),
@@ -296,7 +284,6 @@ def train(
                     # epoch_val_acc.append(metrics['accuracy'])
                     writer_val.add_scalar('loss_iter', np.nanmean(epoch_val_loss[-1]), epoch * len(val_dataloader) + len(epoch_val_loss))
 
-
         # ------------------------------------------------------------------------------------------------------
         # Save checkpoint
         if np.mean(epoch_val_loss) < best_vloss:
@@ -357,12 +344,12 @@ def train(
             "epochs_since_improvement": epochs_since_improvement,
             "train/iou_Terreny": np.nanmean(iou['ground_train']),
             "val/iou_Terreny": np.nanmean(iou['ground_val']),
-            "train/iou_Vehicles": np.nanmean(iou['tower_train']),
-            "val/iou_Vehicles": np.nanmean(iou['tower_val']),
-            "train/iou_Edificis_damunt": np.nanmean(iou['turbine_train']),
-            "val/iou_Edificis_damunt": np.nanmean(iou['turbine_val']),
-            "train/iou_Façanes": np.nanmean(iou['wires_train']),
-            "val/iou_Façanes": np.nanmean(iou['wires_val']),
+            "train/iou_Torres": np.nanmean(iou['tower_train']),
+            "val/iou_Torres": np.nanmean(iou['tower_val']),
+            "train/iou_Molins": np.nanmean(iou['turbine_train']),
+            "val/iou_Molins": np.nanmean(iou['turbine_val']),
+            "train/iou_Linies": np.nanmean(iou['wires_train']),
+            "val/iou_Linies": np.nanmean(iou['wires_val']),
             "train/iou_Altres": np.nanmean(iou['surr_train']),
             "val/iou_Altres": np.nanmean(iou['surr_val']),
         })
@@ -380,20 +367,6 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
     pc, targets, filenames = data
     pc = pc.to(device, non_blocking=True)
     targets = targets.to(device, non_blocking=True)
-
-    # Sample directly on the active device to avoid CPU round-trips.
-    # random_indices = torch.randperm(pc.shape[1], device=pc.device)[:4096]
-    # pc = pc[:, random_indices, :]
-    # targets = targets[:, random_indices]
-
-    # # point cloud rotation
-    # pc[:, :, :3] = rotate_point_cloud_z(pc[:, :, :3])
-    # pc = pc.transpose(2, 1)  
-
-    # # color dropout -> Fill the specified positions with zeros
-    # if train == True:
-    #     if random.random() < COLOR_DROPOUT: 
-    #         pc[:, 4:6, :] = 0
 
     # Pytorch accumulates gradients. We need to clear them out before each instance
     optimizer.zero_grad()

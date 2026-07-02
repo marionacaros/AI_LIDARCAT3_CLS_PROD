@@ -2,7 +2,7 @@ import argparse
 import torch
 import torch.optim as optim
 import time
-from torch.utils.tensorboard import SummaryWriter
+# from torch.utils.tensorboard import SummaryWriter
 import logging
 import datetime
 # from prettytable import PrettyTable
@@ -10,6 +10,7 @@ import random
 import os
 import sys
 import wandb
+from tqdm import tqdm
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
@@ -48,9 +49,11 @@ def train(
     now = datetime.datetime.now()
     location = 'src/runs/vehicles/'
     NAME = now.strftime("%m%d-%H%M") + 'znorm'  #path_list_files.split('_')[-1]
-    writer_train = SummaryWriter(location + NAME + '_train')
-    writer_val = SummaryWriter(location + NAME + '_val')
-    logging.info(f"Tensorboard runs: {writer_train.get_logdir()}")
+    writer_train = None
+    writer_val = None
+    # writer_train = SummaryWriter(location + NAME + '_train')
+    # writer_val = SummaryWriter(location + NAME + '_val')
+    # logging.info(f"Tensorboard runs: {writer_train.get_logdir()}")
 
     # Resolve split list path from project root so execution does not depend on cwd.
     if os.path.isabs(path_list_files):
@@ -199,7 +202,7 @@ def train(
     best_iou_vehicle = 0.
     epochs_since_improvement = 0
 
-    for epoch in progressbar(range(epochs)):
+    for epoch in tqdm(range(epochs)):
         epoch_train_loss = []
         epoch_train_acc = []
         epoch_val_loss = []
@@ -287,24 +290,24 @@ def train(
             print(f'model {name} saved at epoch {epoch} with val IoU vehicle: {best_iou_vehicle:.4f}')
 
         # Tensorboard
-        writer_train.add_scalar('loss', np.nanmean(epoch_train_loss), epoch)
-        writer_val.add_scalar('loss', np.nanmean(epoch_val_loss), epoch)
-        writer_train.add_scalar('accuracy', np.nanmean(epoch_train_acc), epoch)
-        writer_val.add_scalar('accuracy', np.nanmean(epoch_val_acc), epoch)
-        writer_val.add_scalar('epochs_since_improvement', epochs_since_improvement, epoch)
-        writer_val.add_scalar('learning_rate', optimizer.param_groups[0]['lr'], epoch)
-        writer_train.add_scalar('_iou_Terreny', np.nanmean(iou['Terreny_train']), epoch)
-        writer_val.add_scalar('_iou_Terreny', np.nanmean(iou['Terreny_val']), epoch)
-        writer_train.add_scalar('_iou_Vehicles', np.nanmean(iou['Vehicles_train']), epoch)
-        writer_val.add_scalar('_iou_Vehicles', np.nanmean(iou['Vehicles_val']), epoch)
-        writer_train.add_scalar('_iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_train']), epoch)
-        writer_val.add_scalar('_iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_val']), epoch)
-        writer_train.add_scalar('_iou_Façanes', np.nanmean(iou['Façanes_train']), epoch)
-        writer_val.add_scalar('_iou_Façanes', np.nanmean(iou['Façanes_val']), epoch)
-        writer_train.add_scalar('_iou_Altres', np.nanmean(iou['Altres_train']), epoch)
-        writer_val.add_scalar('_iou_Altres', np.nanmean(iou['Altres_val']), epoch)
-        writer_train.flush()
-        writer_val.flush()
+        # writer_train.add_scalar('loss', np.nanmean(epoch_train_loss), epoch)
+        # writer_val.add_scalar('loss', np.nanmean(epoch_val_loss), epoch)
+        # writer_train.add_scalar('accuracy', np.nanmean(epoch_train_acc), epoch)
+        # writer_val.add_scalar('accuracy', np.nanmean(epoch_val_acc), epoch)
+        # writer_val.add_scalar('epochs_since_improvement', epochs_since_improvement, epoch)
+        # writer_val.add_scalar('learning_rate', optimizer.param_groups[0]['lr'], epoch)
+        # writer_train.add_scalar('_iou_Terreny', np.nanmean(iou['Terreny_train']), epoch)
+        # writer_val.add_scalar('_iou_Terreny', np.nanmean(iou['Terreny_val']), epoch)
+        # writer_train.add_scalar('_iou_Vehicles', np.nanmean(iou['Vehicles_train']), epoch)
+        # writer_val.add_scalar('_iou_Vehicles', np.nanmean(iou['Vehicles_val']), epoch)
+        # writer_train.add_scalar('_iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_train']), epoch)
+        # writer_val.add_scalar('_iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_val']), epoch)
+        # writer_train.add_scalar('_iou_Façanes', np.nanmean(iou['Façanes_train']), epoch)
+        # writer_val.add_scalar('_iou_Façanes', np.nanmean(iou['Façanes_val']), epoch)
+        # writer_train.add_scalar('_iou_Altres', np.nanmean(iou['Altres_train']), epoch)
+        # writer_val.add_scalar('_iou_Altres', np.nanmean(iou['Altres_val']), epoch)
+        # writer_train.flush()
+        # writer_val.flush()
 
         # Weights & Biases logging
         wandb.log({
@@ -413,9 +416,10 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--paths_list_files', type=str,
-                        default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')  
+                        # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')  
+                        default='train_test_files/vehicles_editats_25x25s5_urbanBuffer30m_espolla')
     parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
-    parser.add_argument('--batch_size', type=int, default=128, help='batch size')
+    parser.add_argument('--batch_size', type=int, default=64, help='batch size')
     parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
     parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
     parser.add_argument('--number_of_workers', type=int, default=4, help='number of workers for the dataloader')
