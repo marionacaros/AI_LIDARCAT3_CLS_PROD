@@ -45,10 +45,10 @@ def train(
 
     logging.info(f"Device: {device}")
 
-    # Tensorboard location and plot names
+    # Tensorboard location and model name
     now = datetime.datetime.now()
     location = 'src/runs/vehicles/'
-    NAME = now.strftime("%m%d-%H%M") + 'znorm'  #path_list_files.split('_')[-1]
+    NAME = now.strftime("%m%d-%H%M") +'all'
     writer_train = None
     writer_val = None
     # writer_train = SummaryWriter(location + NAME + '_train')
@@ -101,6 +101,7 @@ def train(
     # Data
     train_files_path = os.path.join(path_list_files_abs, 'train_files.txt')
     val_files_path = os.path.join(path_list_files_abs, 'val_files.txt')
+    test_files_path = os.path.join(path_list_files_abs, 'test_files.txt')
 
     with open(train_files_path, 'r') as f:
         train_files = f.read().splitlines()
@@ -108,8 +109,15 @@ def train(
     with open(val_files_path, 'r') as f:
         val_files = f.read().splitlines()
 
+    with open(test_files_path, 'r') as f:
+        test_files = f.read().splitlines()
+
     print(f'len train files: {len(train_files)}')
     print(f'len val files: {len(val_files)}')
+    print(f'len test files: {len(test_files)}')
+
+    train_files = train_files + val_files + test_files # combine train and val files for training
+    print(f'len train files: {len(train_files)}')
 
     # Initialize datasets
     train_dataset = vehiclesDataset(
@@ -419,7 +427,7 @@ if __name__ == '__main__':
                         # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')  
                         default='train_test_files/vehicles_editats_25x25s5_urbanBuffer30m_espolla')
     parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
-    parser.add_argument('--batch_size', type=int, default=64, help='batch size')
+    parser.add_argument('--batch_size', type=int, default=80, help='batch size')
     parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
     parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
     parser.add_argument('--number_of_workers', type=int, default=4, help='number of workers for the dataloader')
