@@ -352,7 +352,7 @@ class CAT3Dataset(data.Dataset):
                  color_dropout=0.0,
                  sample_below2m=False,
                  default_class = 4,
-                 check_files = True,
+                 check_files = False,
                  filtered_paths_filename='filtered_files.txt'
 
                  ):
@@ -408,16 +408,14 @@ class CAT3Dataset(data.Dataset):
         """
         :param index: index of the file
         :return: pc: [n_points, 7], labels, filename
+            out dims: x, y, HAG, I, NDVI, z [n_points, 6]
            
         """
         filename = self.paths_files[index]
         pc = self.prepare_data(filename)  # [n_points, 10]
-
-        # get labels depending on task
         labels = self.get_labels_segmen(pc)  # [n_points]
 
-        # out dims: x, y, HAG, I, NDVI, is_ground, z [4096, 7]
-        # pc = torch.cat((pc[:, :2], pc[:, 6:7],  pc[:, 4:6], pc[:, 8:9], pc[:, 2:3]), dim=1)  
+        # out dims: x, y, HAG, I, NDVI, z [4096, 6]
         pc = torch.cat((pc[:, :2], pc[:, 6:7],  pc[:, 4:6], pc[:, 2:3]), dim=1)  
         
         # Apply rotation transform
@@ -443,8 +441,8 @@ class CAT3Dataset(data.Dataset):
             remove = True
             return remove
         
-        # Check if max height is short so no objects can be there
-        if pc[:, 8].max()*200 < 5:
+        # Check if max HAG is short so no objects can be there
+        if pc[:, 6].max()*200 < 5:
             remove = True
             print(f'removed {point_file}')
 
@@ -468,7 +466,6 @@ class CAT3Dataset(data.Dataset):
 
         :return: torch tensor [points, dims]
         """
-        sample_pts = self.n_points
         xyz_raw = torch.Tensor()
         ids_raw = torch.Tensor()
 
@@ -498,12 +495,6 @@ class CAT3Dataset(data.Dataset):
         
         # local z normalization
         pc[:, 2] = (pc[:, 2] - pc[:, 2].min()) / (pc[:, 2].max() - pc[:, 2].min())
-
-        # ground_mask = (pc[:, 3] == 2) | (pc[:, 3] == 8) | (pc[:, 3] == 75)  # no bridges considered as ground here
-
-        # # add ground as feature
-        # is_ground = (ground_mask).unsqueeze(1).float()
-        # pc = torch.cat((pc, is_ground), dim=1)
 
         # make sure intensity and NDVI are in range (0,1)
         pc[:, 4] = torch.clamp(pc[:, 4], 0.0, 1.0)  
@@ -582,7 +573,6 @@ class CAT3Dataset(data.Dataset):
         return final_labels
 
 
-
 class PointCloudTransform:
     def __init__(self, is_train=True, color_dropout=0.0):
         self.is_train = is_train
@@ -612,3 +602,186 @@ class PointCloudTransform:
         
         return pc
     
+
+class CAT3SamplingDataset(CAT3Dataset):
+
+    def __init__(self,
+                 task='segmentation',
+                 n_points=None,
+                 files=None,
+                 fixed_num_points=True,
+                 return_coord=False,
+                 keep_labels=False,
+                 filtered_paths_file='train_test_files/infer_towers_EbreSelec_filtered_files.txt',
+                 remove_classes=[],
+                 sample_below2m=False,
+                 max_id=100_000_000,
+                 get_views=False):
+
+        super().__init__(task, n_points, files, fixed_num_points)
+        self.n_points = n_points
+        self.return_xyz = return_coord
+        self.paths_files = files
+        self.keep_labels = keep_labels # for easy ploting
+        self.remove_classes = remove_classes
+        self.sample_below2m = sample_below2m
+        self.max_id = max_id
+        self.get_views = get_views
+        self.is_train = False  # Ensure this dataset is always in inference mode
+
+        # Check files and filter based on height
+        if filtered_paths_file is not None:
+
+            print(f'Num files before height filtering = {len(self.paths_files)}')
+            
+            # 1. Safely create the directory if it doesn't exist (fixed the path check)
+            os.makedirs(os.path.dirname(filtered_paths_file), exist_ok=True)
+            
+            filtered_files = []
+            out_file = filtered_paths_file
+
+            # 2. Open the file once, and do everything inside a single loop
+            with open(out_file, 'a', newline='') as fid:
+                writer = csv.writer(fid)
+                
+                for file in self.paths_files:
+                    # Filter condition
+                    if not self.check_file(file):
+                        filtered_files.append(file)
+                        writer.writerow([file])
+
+            # 3. Update your class variable and print the final count
+            self.paths_files = filtered_files
+            print(f'Num files after height filtering = {len(self.paths_files)}')
+
+
+    def __len__(self):
+        return len(self.paths_files)
+    
+
+    def __getitem__(self, index):
+        """
+        :param index: index of the file
+        :return: pc, labels, filename, ids, n_unique_pts, xyz
+            out dims: x, y, HAG, I, NDVI, z [n_points, 6]
+           
+        """
+        filename = self.paths_files[index]
+
+        pc, xyz, ids, n_unique_pts = self.prepare_data(filename)
+
+        labels = self.get_labels_segmen(pc.view(-1, pc.shape[2]))  # [n_points]
+
+        # out dims: x, y, HAG, I, NDVI, z [samples, 4096, 6]
+        pc_out = torch.cat((pc[:, :, :2], pc[:, :, 6:7],  pc[:, :, 4:6], pc[:, :, 2:3]), dim=2)  
+        
+        return pc_out, labels, filename, ids, n_unique_pts, xyz
+
+
+    def prepare_data(self,
+                     point_file):
+        """
+        Out dimensions of point cloud :
+        0 - x normalized between -1 and 1
+        1 - y normalized between -1 and 1
+        2 - z normalized between 0 and 1
+        3 - label
+        4 - I
+        5 - NDVI normalized between -1 and 1 -> [0,1]
+        6 - HAG (already normalized by max HAG)
+        7 - point ID
+        8 - is_ground
+        
+        :param point_file: path of file
+
+        :return: 
+        pc_samp: torch.Tensor [n_samp, points, dims]
+        xyz: torch.Tensor [points, 3] real coordinates float64
+        ids: torch.Tensor unique ids per point
+        n_unique_points
+
+        """
+        xyz = torch.Tensor()
+        ids_raw = torch.Tensor()
+
+        with open(point_file, 'rb') as f:
+            pc = torch.load(f) # torch.Size([154010, 9])
+
+        xyz_raw = pc[:, :3].clone()
+        ids_raw = pc[:, 7].clone()
+
+        pc = pc.to(torch.float32) # float32 es carrega les coordenades
+        
+        # Get number of unique points in subtile
+        n_unique_points = pc.shape[0]
+
+        # Filter classes
+        mask = ~torch.isin(pc[:, 3], torch.tensor(self.remove_classes, device=pc.device))
+        pc = pc[mask]
+        
+        xyz_raw = xyz_raw[mask]
+        ids_raw = ids_raw[mask]
+
+        # normalize axes between -1 and 1
+        pc[:, 0] = 2 * ((pc[:, 0] - pc[:, 0].min()) / (pc[:, 0].max() - pc[:, 0].min())) - 1
+        pc[:, 1] = 2 * ((pc[:, 1] - pc[:, 1].min()) / (pc[:, 1].max() - pc[:, 1].min())) - 1
+        
+        # local z normalization
+        pc[:, 2] = (pc[:, 2] - pc[:, 2].min()) / (pc[:, 2].max() - pc[:, 2].min())
+
+        # make sure intensity and NDVI are in range (0,1)
+        pc[:, 4] = torch.clamp(pc[:, 4], 0.0, 1.0)  # I
+        pc[:, 5] = torch.clamp(pc[:, 5], 0.0, 1.0)  # NDVI ADDED
+
+        if n_unique_points < self.n_points:
+            n_sample_points = n_unique_points
+        else:
+            n_sample_points=self.n_points
+
+        # reformat point cloud into sampled sequence tensor
+        pc_samp, ids, indices = get_sampled_sequence(pc, ids_raw, n_sample_points) # torch.Size([38, 4096, 9])
+        
+        if self.return_xyz:
+            xyz=xyz_raw[indices,:]
+        
+        return pc_samp, xyz, ids, n_unique_points
+
+
+    def create_2d_cv_views(self, pc, image_size=256, sample_size=None):
+         
+        # normalize axes between 0 and 1
+        pc[:, 0] = (pc[:, 0] +1) / 2
+        pc[:, 1] = (pc[:, 1] +1) / 2
+
+        # sample pc
+        if sample_size and len(pc) > sample_size:
+            pc = pc[np.random.choice(len(pc), sample_size, replace=False)]
+ 
+        point_ids = pc[:, 11] # Store point IDs
+
+        # Prepare coordinate projections
+        coords = np.stack([
+            (pc[:, [0, 1, 2]]),  # XY view -> use Z as value
+            (pc[:, [0, 2, 1]]),  # XZ view -> use Y as value
+            (pc[:, [1, 2, 0]])   # YZ view -> use X as value
+        ], axis=0)  # Shape: (3, N, 3)
+
+        views = np.zeros((3, image_size, image_size), dtype=np.float32)
+        
+        # Preallocate mapping: [3, N, 3] → for each view: [point_id, x, y]
+        mappings = np.empty((3, coords.shape[1], 3), dtype=np.int32)  # [view, N, (id, x, y)]
+
+        for i in range(3):
+            x = ((coords[i, :, 0]) * (image_size - 1)).astype(int)
+            y = (((1 - coords[i, :, 1])) * (image_size  - 1)).astype(int)
+            values = coords[i, :, 2] * 255
+
+            # # Use np.maximum to preserve max depth value if overlapping
+            np.maximum.at(views[i], (y, x), values)
+
+            # Fill mapping tensor
+            mappings[i, :, 0] = point_ids        # point ID
+            mappings[i, :, 1] = x                # x
+            mappings[i, :, 2] = y                # y
+
+        return views, mappings  # views: [3, H, W], mappings: [3, N, 3]  

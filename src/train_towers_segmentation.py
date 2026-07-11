@@ -304,13 +304,12 @@ def train(
         # if epochs_since_improvement > 100:
         #     break
 
-        # save checkpoint when val IoU vehicle is larger
-        if epoch > 100 and iou['tower_val'][-1] > best_iou_tower:
+        if epoch > 50:
             name = NAME + '_e' + str(epoch)
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, None,
                             batch_size, learning_rate, n_points, weights=c_weights, 
                             color_dropout=COLOR_DROPOUT)
-            best_iou_tower = iou['tower_val'][-1]
+            # best_iou_tower = iou['tower_val'][-1]
             print(f'model {name} saved at epoch {epoch} with val IoU tower: {best_iou_tower:.4f} and val IoU lines: {iou["wires_val"][-1]:.4f}')
 
         # Tensorboard
@@ -390,7 +389,7 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
         fname_0 = filenames[0].split('/')[-1].split('.')[0]
         preds_plot = preds[:4096].detach().cpu()
         targets_plot = targets[:4096].detach().cpu()
-        # Tensorboard
+        
         plot_pc_tensorboard(pc[0, :, :].T.detach().cpu(),
                             labels_left=targets_plot, 
                             tag=fname_0, 
@@ -412,13 +411,14 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--paths_list_files', type=str,
-                        default='train_test_files/filtered_Lv3Train_towers_80x80_augm6')  
+                        default='train_test_files/Lv3Train_towers_80x80_augm6')  
     parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
-    parser.add_argument('--batch_size', type=int, default=300, help='batch size')
+    parser.add_argument('--batch_size', type=int, default=128, help='batch size')
     parser.add_argument('--epochs', type=int, default=200, help='number of epochs')
-    parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
+    parser.add_argument('--learning_rate', type=float, default=0.0001, help='learning rate')
     parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
-    parser.add_argument('--model_checkpoint', type=str)
+    parser.add_argument('--model_checkpoint', type=str,
+                        default='src/checkpoints/0630-1401_tow_e136.pth')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
 
     args = parser.parse_args()

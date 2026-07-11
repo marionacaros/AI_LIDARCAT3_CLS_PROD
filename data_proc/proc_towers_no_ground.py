@@ -22,23 +22,28 @@ def main():
     3 - Add HAG and NDVI
     4 - Remove points of target classes if number of points < 15
     
-    Output is tensor containing: x,y,z,class,I,R,G,B,NIR,NDVI,HAG
+    Output is tensor containing: x,y,z,class,intensity,ndvi,hag,point_id
     """
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, help='input directory where LAZ files are stored',
-                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
+                        # default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
+                        default='/mnt/lidar_BK/LAZ_L3v1_Backup')
+    parser.add_argument('--file_list', type=str, 
+                        default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
+                        help='optional text file with laz file names to process instead of globbing in_path')
     parser.add_argument('--out_path', type=str,  help='output directory where processed files are stored',
-                        default='/dades/LIDAR/towers_detection')
+                        default='/dades/LIDAR/towers_detection/infer_selec')
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3-TestB09EdicioTorres')
+    parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-selecInferTorres', help='dataset name used in output filenames')
+    parser.add_argument('--store_double', action='store_true', help='store tensors as double precision')
+
     parser.add_argument('--n_points', type=int, default=8000)
     parser.add_argument('--w_size', type=int, default=80)
     parser.add_argument('--stride', type=int, default=10)
     parser.add_argument('--max_height', type=float, default=200.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
     parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
-    parser.add_argument('--store_double', action='store_false', help='store tensors as double precision')
-    parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-EdicioTorres', help='dataset name used in output filenames')
     parser.add_argument('--max_n_pts', type=int, default=400000, help='max points for preprocessing')
 
     args = parser.parse_args()
@@ -56,18 +61,26 @@ def main():
     MAX_I = args.max_intensity
     STRIDE = W_SIZE - args.stride
     files = []
-    filter_tiles = [] 
 
-    if filter_tiles:
-        for tile in filter_tiles:
-            files.append(os.path.join(args.in_path,  str(tile) + '.laz'))
+    if args.file_list:
+        with open(args.file_list, 'r') as file_handle:
+            for line in file_handle:
+                file_name = line.strip()
+                if not file_name:
+                    continue
+                files.append(os.path.join(args.in_path, file_name))
     else:
-        files = glob.glob(os.path.join(args.in_path, 'TestB09*.laz')) # TODO afegir filtre
+        files = glob.glob(os.path.join(args.in_path, '*.laz')) # TODO afegir filtre
 
+    logging.info('----------------------------------------------------------------')
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
-    logging.info(f'Stride: {args.stride} m. moving {STRIDE} m.')
+    logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')
+    logging.info(f'OVERLAP: {args.stride} m. moving {STRIDE} m.')
+    logging.info(f'CPUS: {args.num_cpus}')
+    logging.info(f'Input path: {args.in_path}')
     logging.info(f'Output path: {args.out_path}')
     logging.info(f'Num of files: {len(files)}')
+    logging.info('----------------------------------------------------------------')
 
     if not os.path.exists(args.out_path):
         os.makedirs(args.out_path)
@@ -143,8 +156,7 @@ def split_pointcloud(f):
             pc = pc[sampled_indices,:]
 
         # Filter unwanted classes
-        # invalid_classes = {7, 11, 24, 13, 30, 31, 99, 102, 103, 104, 105, 106, 135}
-        invalid_classes = {7, 9, 18, 135}
+        invalid_classes = {7, 9, 18, 135, 12} #eliminem solapament
         pc = pc[~np.isin(pc[:, 3], list(invalid_classes))]
 
         # Filter out invalid distance values

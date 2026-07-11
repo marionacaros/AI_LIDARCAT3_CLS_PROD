@@ -1074,29 +1074,29 @@ def get_sampled_sequence(pc, ids, n_points):
     # Get needed points for sampling 
     if pc.shape[0] > n_points and  pc.shape[0] % n_points !=0:
         remain = n_points - (pc.shape[0] % n_points)
-        pc3 = torch.cat((pc, pc[:remain, :]), dim=0)
+        pc_out = torch.cat((pc, pc[:remain, :]), dim=0)
         ids = torch.cat((ids, ids[:remain]), dim=0)
     elif pc.shape[0] < n_points:
         points_needed = n_points - pc.shape[0]
         # duplicate points 
         rdm_list = np.random.randint(0, pc.shape[0], points_needed)
         extra_points = pc[rdm_list, :]
-        pc3 = torch.cat([pc, extra_points], dim=0)
+        pc_out = torch.cat([pc, extra_points], dim=0)
         ids = torch.cat((ids, ids[rdm_list]), dim=0)
     else:
-        pc3=pc
+        pc_out=pc
 
     try:
         # Add dimension with sequence
-        pc3 = torch.unsqueeze(pc3, dim=0)
-        pc3 = pc3.view(-1, n_points, dims)
+        pc_out = torch.unsqueeze(pc_out, dim=0)
+        pc_out = pc_out.view(-1, n_points, dims)
         
     except Exception as e:
         print(f"Error during reshaping: {e}")
         print(f"Shape pc: {pc.shape}")
-        print(f"Shape pc3: {pc3.shape}")
+        print(f"Shape pc3: {pc_out.shape}")
 
-    return pc3, ids, indices
+    return pc_out, ids, indices
 
 
 def get_sampled_sequence_np(pc, n_points):

@@ -83,19 +83,22 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, 
-                        default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
+                        # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
                         # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
-                        # default = '/mnt/lidar_BK/LAZ_L3v1_Backup',
+                        default = '/mnt/lidar_BK/LAZ_L3v1_Backup',
                         # default = '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_L3_Rotondes_Parquings',
                         help='input directory where LAZ files are stored')
     parser.add_argument('--out_path', 
-                        default='/dades/LIDAR/vehicle_detection/TRAIN-TERLIDAR-L3-VEHICLES_filtratUrbaBuffer30m',
+                        # default='/dades/LIDAR/vehicle_detection/TRAIN-TERLIDAR-L3-VEHICLES_filtratUrbaBuffer30m',
                         # default='/dades/LIDAR/vehicle_detection/ROTONDES_PARQUINGS_VEHICLES',
-                        # default='/dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m_f64',
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFERENCIA-VEHICLES_terresEbre_filtratUrbaB30m_f64',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64',
                         type=str,  help='output directory where processed files are stored')
+    parser.add_argument('--file_list', type=str, 
+                        default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
+                        help='optional text file with laz/las file names to process instead of scanning in_path')
+
     parser.add_argument('--w_size', type=int, default=25, help='window size in meters')
-    parser.add_argument('--stride', default=10, type=int, help='overlap window in meters')
+    parser.add_argument('--stride', default=5, type=int, help='overlap window in meters')
     parser.add_argument('--max_height', type=float, default=50.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
     parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
@@ -103,7 +106,7 @@ def main():
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
                         default='VEHICLES')
     parser.add_argument('--no_urban_mask',  action='store_true', help='use urban mask for filtering')
-
+    
     args = parser.parse_args()
     start_time = time.time()
 
@@ -118,7 +121,24 @@ def main():
     MAX_H = args.max_height
     MAX_I = args.max_intensity
     STRIDE = W_SIZE - args.stride
-    files = collect_input_files(args.in_path)
+
+    if args.file_list:
+        file_list_path = args.file_list
+        if not os.path.isabs(file_list_path):
+            if os.path.exists(file_list_path):
+                file_list_path = os.path.abspath(file_list_path)
+            else:
+                file_list_path = os.path.abspath(os.path.join(SCRIPT_DIR, '..', file_list_path))
+
+        files = []
+        with open(file_list_path, 'r') as file_handle:
+            for line in file_handle:
+                file_name = line.strip()
+                if not file_name:
+                    continue
+                files.append(os.path.join(args.in_path, file_name))
+    else:
+        files = collect_input_files(args.in_path)
 
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
     logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')
@@ -398,7 +418,7 @@ def split_pointcloud(f):
         pc = pc.transpose()
 
         # Filter unwanted classes
-        invalid_classes = {7, 18}
+        invalid_classes = {7, 9, 18, 135, 12}
         pc = pc[~np.isin(pc[:, 3], list(invalid_classes))]
 
         # Filter out invalid distance values

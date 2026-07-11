@@ -1,19 +1,16 @@
-import torch
-from progressbar import progressbar
 import os
 import glob
 import random
 import json
-import numpy as np
 
 # ----------------------------------------- DATASET BLOCKS PARTITION  -----------------------------------------------
 
 path_dict = 'dicts'
 
 # set variables
-path_1="/dades/LIDAR/towers_detection/LIDARCAT3-TestB09EdicioTorres_80x80_s10_p8k_f32"
-path_2="/dades/LIDAR/towers_detection/LIDARCAT3-edicioTorres_80x80_s10_p8k_f32"
-path_3="/dades/LIDAR/towers_detection/TER-edicioTorres_80x80_s10_p8k_f32"
+path_1="/dades/LIDAR/towers_detection/TRAIN_80x80s10/LIDARCAT3-TestB09EdicioTorres_80x80_s10_p8k_f32"
+path_2="/dades/LIDAR/towers_detection/TRAIN_80x80s10/LIDARCAT3-edicioTorres_80x80_s10_p8k_f32"
+path_3="/dades/LIDAR/towers_detection/TRAIN_80x80s10/TER-edicioTorres_80x80_s10_p8k_f32"
 
 augm = 6
 o_path = 'train_test_files/Lv3Train_towers_80x80_augm'+str(augm)+'/'
@@ -48,7 +45,7 @@ print(f'paths_towers: {len(paths_towers)}')
 print(f'paths_lines: {len(paths_lines)}')
 print(f'paths_wind: {len(paths_wind)}')
 print(f'paths_pc: {len(paths_pc)}')
-paths_pc = paths_pc[:int(len(paths_pc)*0.4)]
+paths_pc = paths_pc[:int(len(paths_pc)*0.6)]
 print(f'paths_pc: {len(paths_pc)}')
 
 paths_all = paths_towers + paths_lines + paths_wind + paths_pc
