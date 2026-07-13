@@ -120,26 +120,24 @@ def train(
                                 number_of_points=n_points,
                                 files=train_files, 
                                 fixed_num_points=True,
-                                use_z=True,
                                 is_train=True,
                                 remove_classes=[6, 76, 77, 135, 12], # taulat, façanes, soroll, solapament
                                 sample_below2m=False,
                                 color_dropout=COLOR_DROPOUT,
-                                check_files=False
-                                # filtered_paths_filename='train_files.txt'
+                                check_files=True,
+                                filtered_paths_filename='train_test_files/train_files.txt'
                                 )
     val_dataset = CAT3Dataset(
                                 task='segmentation',
                                 number_of_points=n_points,
                                 files=val_files,
                                 fixed_num_points=True,
-                                use_z=True,
                                 is_train=True,
                                 remove_classes=[6, 76, 77, 135, 12],
                                 sample_below2m=False,
                                 color_dropout=0.0,
-                                check_files=False,
-                                # filtered_paths_filename='val_files.txt'
+                                check_files=True,
+                                filtered_paths_filename='train_test_files/val_files.txt'
                                 )
 
 
@@ -260,7 +258,8 @@ def train(
         scheduler_cosine.step()
 
         # Determine if we should run validation this epoch
-        run_val = (epoch % 5 == 0) or (epoch > 50)
+        # run_val = (epoch % 5 == 0) or (epoch > 50)
+        run_val = True
 
         # --------------------------------------------- val loop ---------------------------------------------
         if run_val:
@@ -296,20 +295,21 @@ def train(
             best_vloss = np.mean(epoch_val_loss)
 
         else:
-            if epoch < 50:
-                epochs_since_improvement += 5
-            else:
-                epochs_since_improvement += 1
+            # if epoch < 50:
+                # epochs_since_improvement += 5
+            # else:
+            epochs_since_improvement += 1
         
         # if epochs_since_improvement > 100:
         #     break
 
-        if epoch > 50:
-            name = NAME + '_e' + str(epoch)
+        if epoch > 0:
+            iou_tower_val = round(iou['tower_val'][-1]*100,2)
+
+            name = NAME + '_e' + str(epoch) + '_iou' + str(iou_tower_val)
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, None,
                             batch_size, learning_rate, n_points, weights=c_weights, 
                             color_dropout=COLOR_DROPOUT)
-            # best_iou_tower = iou['tower_val'][-1]
             print(f'model {name} saved at epoch {epoch} with val IoU tower: {best_iou_tower:.4f} and val IoU lines: {iou["wires_val"][-1]:.4f}')
 
         # Tensorboard
@@ -384,8 +384,9 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
     # get predictions
     preds = logits.detach().argmax(dim=1).to(torch.long)
 
-    # plot predictions in Tensorboard
-    if epoch % 5 == 0 and epoch > 0 and random.random() < 0.1 and torch.any(targets[:4096] == 1):
+    # plot predictions of val dataset
+    if not train and random.random() < 0.1 and torch.any(targets[:4096] == 1):
+    # if epoch % 5 == 0 and epoch > 0 and random.random() < 0.1 and torch.any(targets[:4096] == 1):
         fname_0 = filenames[0].split('/')[-1].split('.')[0]
         preds_plot = preds[:4096].detach().cpu()
         targets_plot = targets[:4096].detach().cpu()
@@ -399,7 +400,8 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
                             directory='src/runs/figures',
                             labels_right=preds_plot,
                             title_left='Targets', 
-                            title_right='Predictions')
+                            title_right='Predictions',
+                            writer_tensorboard=None)
 
     if train:
         metrics['loss'].backward()
@@ -413,10 +415,10 @@ if __name__ == '__main__':
     parser.add_argument('--paths_list_files', type=str,
                         default='train_test_files/Lv3Train_towers_80x80_augm6')  
     parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
-    parser.add_argument('--batch_size', type=int, default=128, help='batch size')
+    parser.add_argument('--batch_size', type=int, default=64, help='batch size')
     parser.add_argument('--epochs', type=int, default=200, help='number of epochs')
     parser.add_argument('--learning_rate', type=float, default=0.0001, help='learning rate')
-    parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
+    parser.add_argument('--n_workers', type=int, default=1, help='number of workers for the dataloader')
     parser.add_argument('--model_checkpoint', type=str,
                         default='src/checkpoints/0630-1401_tow_e136.pth')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')

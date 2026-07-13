@@ -48,6 +48,7 @@ def test(output_dir,
          n_sampled_p,
          store=True,
          plot_objects=False,
+         store_filtered_paths_file='train_test_files/infer_towers_EbreSelec_filtered_files.txt',
          device='cuda'):
     
     model = model.eval()
@@ -62,7 +63,6 @@ def test(output_dir,
         'windturbines': 0,
         'uncertain_pts': []
     }
-    cudax_mem = 0
     MAX_ID = 500_000_000
 
     # Initialize dataset
@@ -71,8 +71,8 @@ def test(output_dir,
         files=list_files,
         return_coord=store,
         keep_labels=True,
-        filtered_paths_file='train_test_files/infer_towers_EbreSelec_filtered_files.txt',
-        remove_classes=[6]
+        filtered_paths_file=store_filtered_paths_file,
+        remove_classes=[6, 76, 77, 135, 12]
         )
     
     # DataLoader with pin_memory for faster host-to-device transfer
@@ -85,7 +85,7 @@ def test(output_dir,
         pin_memory=True
     )
 
-    preds_tile = torch.zeros((MAX_ID, 5), dtype=torch.int64)  
+    preds_tile = torch.zeros((MAX_ID, N_CLASSES), dtype=torch.int64)  
     obj_tile = np.empty((0, 4), dtype=np.float64)
 
     with torch.no_grad():  # Globally disable gradient computation
@@ -329,7 +329,9 @@ if __name__ == '__main__':
         os.makedirs(args.output_dir)
 
     in_path = args.in_path
-    logging.info(f'\nDATASET PATH: {args.in_path}')
+    logging.info(f'------------------------------------')
+    logging.info(f'INPUT DATASET PATH: {args.in_path}')
+    logging.info(f'OUTPUT DIRECTORY: {args.output_dir}')
     logging.info(f'SAMPLED POINTS: {args.n_sampled_p}')
     logging.info(f'APPLIED FILTER: {filter_file}')
     test_files =  glob.glob(os.path.join(in_path, filter_file + '*.pt'))  # todo filter las file

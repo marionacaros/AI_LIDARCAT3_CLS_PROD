@@ -34,7 +34,7 @@ def preprocessing(pc, max_h=200.0, n_points=8000, max_points=400000):
     - pc (numpy.ndarray): Input point cloud data.
 
     Returns:
-    - pc numpy.ndarray: Processed point cloud after the specified preprocessing steps.
+    - pc numpy.ndarray: Processed point cloud after the specified preprocessing steps. [points, 11]
     """
     # Remove outliers (points above max_z)
     pc = pc[pc[:, 10] <= max_h]

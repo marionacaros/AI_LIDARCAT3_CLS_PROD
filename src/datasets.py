@@ -344,7 +344,6 @@ class CAT3Dataset(data.Dataset):
                  files=None,
                  fixed_num_points=True,
                  return_xyz=False,
-                 use_z=False,
                  use_windturbine=True,
                  is_train=True,
                  add_noise_to_pc=False,
@@ -353,7 +352,7 @@ class CAT3Dataset(data.Dataset):
                  sample_below2m=False,
                  default_class = 4,
                  check_files = False,
-                 filtered_paths_filename='filtered_files.txt'
+                 filtered_paths_filename='train_test_files/filtered_files.txt'
 
                  ):
 
@@ -364,7 +363,6 @@ class CAT3Dataset(data.Dataset):
         self.fixed_num_points = fixed_num_points
         self.classes_mapping = {}
         self.paths_files = self.files
-        self.use_z = use_z
         self.use_windturbine = use_windturbine
         self.is_train = is_train
         self.add_noise_to_pc=add_noise_to_pc
@@ -376,15 +374,14 @@ class CAT3Dataset(data.Dataset):
 
         if check_files:
 
-            files_path = 'train_test_files/filtered_Lv3Train_towers_80x80_augm6'
-            
             print(f'Num files before height filtering = {len(self.paths_files)}')
             
             # 1. Safely create the directory if it doesn't exist (fixed the path check)
+            files_path = os.path.dirname(filtered_paths_filename)
             os.makedirs(files_path, exist_ok=True)
             
             filtered_files = []
-            out_file = os.path.join(files_path, filtered_paths_filename)
+            out_file = filtered_paths_filename
 
             # 2. Open the file once, and do everything inside a single loop
             with open(out_file, 'a', newline='') as fid:
@@ -407,12 +404,12 @@ class CAT3Dataset(data.Dataset):
     def __getitem__(self, index):
         """
         :param index: index of the file
-        :return: pc: [n_points, 7], labels, filename
+        :return: pc: [n_points, 6], labels, filename
             out dims: x, y, HAG, I, NDVI, z [n_points, 6]
            
         """
         filename = self.paths_files[index]
-        pc = self.prepare_data(filename)  # [n_points, 10]
+        pc = self.prepare_data(filename)  
         labels = self.get_labels_segmen(pc)  # [n_points]
 
         # out dims: x, y, HAG, I, NDVI, z [4096, 6]
@@ -433,7 +430,7 @@ class CAT3Dataset(data.Dataset):
         remove = False
 
         with open(point_file, 'rb') as f:
-            pc = torch.load(f)
+            pc = torch.load(f) # [points, 9]
 
         pc = pc[~torch.isin(pc[:, 3], torch.tensor(self.remove_classes))]
 
