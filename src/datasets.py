@@ -352,7 +352,8 @@ class CAT3Dataset(data.Dataset):
                  sample_below2m=False,
                  default_class = 4,
                  check_files = False,
-                 filtered_paths_filename='train_test_files/filtered_files.txt'
+                 filtered_paths_filename='train_test_files/filtered_files.txt',
+                 hag_max_m=200.0
 
                  ):
 
@@ -370,6 +371,7 @@ class CAT3Dataset(data.Dataset):
         self.color_dropout = color_dropout
         self.transform = PointCloudTransform(is_train=self.is_train, color_dropout=self.color_dropout)
         self.default_class = default_class  # classe Altres
+        self.hag_max_m = float(hag_max_m)
 
 
         if check_files:
@@ -430,7 +432,7 @@ class CAT3Dataset(data.Dataset):
         remove = False
 
         with open(point_file, 'rb') as f:
-            pc = torch.load(f) # [points, 9]
+            pc = torch.load(f) # [points, 8]
 
         pc = pc[~torch.isin(pc[:, 3], torch.tensor(self.remove_classes))]
 
@@ -438,8 +440,9 @@ class CAT3Dataset(data.Dataset):
             remove = True
             return remove
         
-        # Check if max HAG is short so no objects can be there
-        if pc[:, 6].max()*200 < 5:
+        # Check if max HAG is short so no objects can be there.
+        # HAG was normalized in preprocessing as hag_norm = hag_m / max_h.
+        if pc[:, 6].max() * self.hag_max_m < 5:
             remove = True
             print(f'removed {point_file}')
 
@@ -613,9 +616,10 @@ class CAT3SamplingDataset(CAT3Dataset):
                  remove_classes=[],
                  sample_below2m=False,
                  max_id=100_000_000,
-                 get_views=False):
+                 get_views=False,
+                 hag_max_m=200.0):
 
-        super().__init__(task, n_points, files, fixed_num_points)
+        super().__init__(task, n_points, files, fixed_num_points, hag_max_m=hag_max_m)
         self.n_points = n_points
         self.return_xyz = return_coord
         self.paths_files = files

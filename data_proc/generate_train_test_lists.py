@@ -8,9 +8,8 @@ import json
 path_dict = 'dicts'
 
 # set variables
-path_1="/dades/LIDAR/towers_detection/TRAIN_80x80s10/LIDARCAT3-TestB09EdicioTorres_80x80_s10_p8k_f32"
-path_2="/dades/LIDAR/towers_detection/TRAIN_80x80s10/LIDARCAT3-edicioTorres_80x80_s10_p8k_f32"
-path_3="/dades/LIDAR/towers_detection/TRAIN_80x80s10/TER-edicioTorres_80x80_s10_p8k_f32"
+path_1="/dades/LIDAR/towers_detection/TRAIN_Ter/TER-edicioTorres_80x80_s10_p8k_f32"
+path_2="/dades/LIDAR/towers_detection/TRAIN_618blocs"
 
 augm = 6
 o_path = 'train_test_files/Lv3Train_towers_80x80_augm'+str(augm)+'/'
@@ -26,7 +25,7 @@ paths_lines = []
 paths_wind = []
 train_paths = []
 
-for path in [path_1, path_2, path_3]:
+for path in [path_1, path_2]:
     if not os.path.exists(path):
         print(f'Path {path} does not exist. Please check the path and try again.')
     else:
@@ -36,7 +35,7 @@ for path in [path_1, path_2, path_3]:
         paths_wind = paths_wind + glob.glob(path + '/wind*pt')
         print(f'Example train path: {paths_towers[-1]}')
 
-# remove 60% of pc without objects to fasten training
+# remove 50% of pc without objects to fasten training
 random.shuffle(paths_pc)
 
 len_all = len(paths_pc) + len(paths_wind) + len(paths_lines) + len(paths_towers) 
@@ -45,7 +44,7 @@ print(f'paths_towers: {len(paths_towers)}')
 print(f'paths_lines: {len(paths_lines)}')
 print(f'paths_wind: {len(paths_wind)}')
 print(f'paths_pc: {len(paths_pc)}')
-paths_pc = paths_pc[:int(len(paths_pc)*0.6)]
+paths_pc = paths_pc[:int(len(paths_pc)*0.5)]
 print(f'paths_pc: {len(paths_pc)}')
 
 paths_all = paths_towers + paths_lines + paths_wind + paths_pc
@@ -114,10 +113,11 @@ for file in paths_all:
     blockName = int(s[-6:])  # Extract just the block name from the path
     # file_name = file.split('/')[-1]  # Extract just the filename from the path
 
-    if blockName in set(tiles['train']):
-        train_file.write( file + '\n')
+    # if blockName in set(tiles['train']):
+    # use all for training
+    train_file.write( file + '\n')
 
-    elif blockName in set(tiles['val']):
+    if blockName in set(tiles['val']):
         val_file.write(file + '\n')
 
     elif blockName in set(tiles['test']):

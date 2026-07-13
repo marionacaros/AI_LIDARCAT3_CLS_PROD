@@ -42,7 +42,7 @@ def main():
                         help='optional text file with laz file names to process instead of globbing in_path')
     parser.add_argument('--out_path', type=str,  help='output directory where processed files are stored',
                         # default='/dades/LIDAR/towers_detection/TRAIN_618blocs')
-                        default='/dades/LIDAR/towers_detection/INFER_EbreSelec')
+                        default='/dades/LIDAR/towers_detection/INFER_107EbreSelec')
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3-TestB09EdicioTorres')
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
                         # default='LIDARCAT3', 
@@ -55,7 +55,7 @@ def main():
     parser.add_argument('--stride', type=int, default=10)
     parser.add_argument('--max_height', type=float, default=200.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
-    parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
+    parser.add_argument('--num_cpus', type=int, default=8, help='number of CPUs for multiprocessing')
     parser.add_argument('--max_n_pts', type=int, default=400000, help='max points for preprocessing')
 
     args = parser.parse_args()
@@ -215,8 +215,8 @@ def split_pointcloud(f):
                             pc_w = pc[:, bool_w]
                             pc_w = pc_w.transpose()
 
-                            # Check max height is above 5 meters
-                            if pc[:, 10].max() > 5:
+                            # Check window max height is above 5 meters
+                            if pc_w[:, 10].max() > 5:
 
                                 # store torch file
                                 fileName = 'pc_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
@@ -232,25 +232,26 @@ def split_pointcloud(f):
                                     if dic_counts[68] >= 15:  # check that number of points is >= 15
                                         fileName = 'windturbine_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
                                     else:
-                                        pc = pc[pc[:,3]!=68]
+                                        pc_w = pc_w[:, pc_w[3, :] != 68]
 
                                 elif 15 in dic_counts.keys():
                                     if dic_counts[15] >= 15: 
                                         fileName = 'tower_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
                                     else:
-                                        pc = pc[pc[:,3]!=15]
+                                        pc_w = pc_w[:, pc_w[3, :] != 15]
 
                                 elif 14 in dic_counts.keys():
                                     if dic_counts[14] >= 15:
                                         fileName = 'lines_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
                                     else:
-                                        pc = pc[pc[:,3]!=14]
+                                        pc_w = pc_w[:, pc_w[3, :] != 14]
 
                                 # Check how many points are not ground
                                 len_pc = pc_w[pc_w[:, 3] != 2].shape[0]
                                 if len_pc > 1000:
 
                                     pc_w = preprocessing(pc_w, max_h=MAX_H, n_points=N_POINTS, max_points=MAX_N_PTS)  
+                                    
                                     # keep only x,y,z,class,intensity,ndvi,hag,point_id
                                     pc_w = np.hstack((pc_w[:, :5], pc_w[:, 9:])) 
 
