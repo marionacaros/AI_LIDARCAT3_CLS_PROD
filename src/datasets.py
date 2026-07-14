@@ -352,7 +352,7 @@ class CAT3Dataset(data.Dataset):
                  sample_below2m=False,
                  default_class = 4,
                  check_files = False,
-                 filtered_paths_filename='train_test_files/filtered_files.txt',
+                 filtered_paths_filename=None,
                  hag_max_m=200.0
 
                  ):
@@ -377,23 +377,27 @@ class CAT3Dataset(data.Dataset):
         if check_files:
 
             print(f'Num files before height filtering = {len(self.paths_files)}')
-            
-            # 1. Safely create the directory if it doesn't exist (fixed the path check)
-            files_path = os.path.dirname(filtered_paths_filename)
-            os.makedirs(files_path, exist_ok=True)
-            
-            filtered_files = []
-            out_file = filtered_paths_filename
 
-            # 2. Open the file once, and do everything inside a single loop
-            with open(out_file, 'a', newline='') as fid:
-                writer = csv.writer(fid)
-                
+            filtered_files = []
+            if filtered_paths_filename:
+                files_path = os.path.dirname(filtered_paths_filename)
+                if files_path:
+                    os.makedirs(files_path, exist_ok=True)
+
+                # Open the file only when persistence is requested.
+                with open(filtered_paths_filename, 'a', newline='') as fid:
+                    writer = csv.writer(fid)
+
+                    for file in self.paths_files:
+                        # Filter condition
+                        if not self.check_file(file):
+                            filtered_files.append(file)
+                            writer.writerow([file])
+            else:
                 for file in self.paths_files:
                     # Filter condition
                     if not self.check_file(file):
                         filtered_files.append(file)
-                        writer.writerow([file])
 
             # 3. Update your class variable and print the final count
             self.paths_files = filtered_files
@@ -460,8 +464,7 @@ class CAT3Dataset(data.Dataset):
         5 - NDVI normalized between -1 and 1 -> [0,1]
         6 - HAG (already normalized by max HAG)
         7 - point ID
-        8 - is_ground
-        
+
         :param point_file: path of file
 
         :return: torch tensor [points, dims]
@@ -630,26 +633,33 @@ class CAT3SamplingDataset(CAT3Dataset):
         self.get_views = get_views
         self.is_train = False  # Ensure this dataset is always in inference mode
 
-        # Check files and filter based on height
+        # Check files size and filter based on height
         if filtered_paths_file is not None:
 
             print(f'Num files before height filtering = {len(self.paths_files)}')
-            
-            # 1. Safely create the directory if it doesn't exist (fixed the path check)
-            os.makedirs(os.path.dirname(filtered_paths_file), exist_ok=True)
-            
-            filtered_files = []
-            out_file = filtered_paths_file
 
-            # 2. Open the file once, and do everything inside a single loop
-            with open(out_file, 'a', newline='') as fid:
+            filtered_files = []
+            writer = None
+
+            if filtered_paths_file is not None:
+                # 1. Safely create the directory if it doesn't exist (fixed the path check)
+                os.makedirs(os.path.dirname(filtered_paths_file), exist_ok=True)
+
+                # 2. Open the file once, and do everything inside a single loop
+                out_file = filtered_paths_file
+                fid = open(out_file, 'a', newline='')
                 writer = csv.writer(fid)
-                
+
+            try:
                 for file in self.paths_files:
                     # Filter condition
                     if not self.check_file(file):
                         filtered_files.append(file)
-                        writer.writerow([file])
+                        if writer is not None:
+                            writer.writerow([file])
+            finally:
+                if writer is not None:
+                    fid.close()
 
             # 3. Update your class variable and print the final count
             self.paths_files = filtered_files
@@ -691,7 +701,6 @@ class CAT3SamplingDataset(CAT3Dataset):
         5 - NDVI normalized between -1 and 1 -> [0,1]
         6 - HAG (already normalized by max HAG)
         7 - point ID
-        8 - is_ground
         
         :param point_file: path of file
 
@@ -709,7 +718,7 @@ class CAT3SamplingDataset(CAT3Dataset):
             pc = torch.load(f) # torch.Size([154010, 9])
 
         xyz_raw = pc[:, :3].clone()
-        ids_raw = pc[:, 7].clone()
+        ids_raw = pc[:, -1].clone()
 
         pc = pc.to(torch.float32) # float32 es carrega les coordenades
         
@@ -734,13 +743,8 @@ class CAT3SamplingDataset(CAT3Dataset):
         pc[:, 4] = torch.clamp(pc[:, 4], 0.0, 1.0)  # I
         pc[:, 5] = torch.clamp(pc[:, 5], 0.0, 1.0)  # NDVI ADDED
 
-        if n_unique_points < self.n_points:
-            n_sample_points = n_unique_points
-        else:
-            n_sample_points=self.n_points
-
         # reformat point cloud into sampled sequence tensor
-        pc_samp, ids, indices = get_sampled_sequence(pc, ids_raw, n_sample_points) # torch.Size([38, 4096, 9])
+        pc_samp, ids, indices = get_sampled_sequence(pc, ids_raw, self.n_points) # torch.Size([23, 4096, 8]), 94208, 93904
         
         if self.return_xyz:
             xyz=xyz_raw[indices,:]

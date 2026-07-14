@@ -4,11 +4,9 @@ import torch
 import torch.nn.functional as F
 from progressbar import progressbar
 import os
-# import pickle
 import laspy
 # from sklearn.neighbors import KDTree, NearestNeighbors
 import random
-# from scipy.spatial import cKDTree
 import math
 
 from src.models.pointnet2_sem_seg import *
@@ -89,50 +87,6 @@ def preprocessing(pc, max_h=200.0, n_points=8000, max_points=400000):
 # -----------------------------------------------------------------------------------------------------------------------------
 # ---------------------------------------------- Post-processing ----------------------------------------------------------------
 # -----------------------------------------------------------------------------------------------------------------------------
-
-def refine(xyz, preds, clase_objetivo=2, iteraciones=1, altura_exclusion=5.0, radio_asignacion=1.0):
-    """
-    Refinar la clasificación de una clase específica en una nube de puntos, evitando modificar puntos en el suelo.
-
-    xyz: np.array de shape (N, 4) con coordenadas XYZ + etiqueta inicial
-    preds: np.array de shape (N,) con etiquetas de clase.
-    clase_objetivo: La clase a corregir (ej. 2 para torres eléctricas, 1 para líneas, etc.).
-    iteraciones: número de veces que se repite la asignación.
-    altura_exclusion: Altura (en metros) bajo la cual los puntos no serán modificados.
-    radio_asignacion
-
-    Retorna:
-    - labels: etiquetas refinadas
-    """
-    for _ in range(iteraciones):
-        # Filtrar puntos de la clase objetivo
-        mask_clase_objetivo = preds == clase_objetivo
-        puntos_clase = xyz[mask_clase_objetivo]
-
-        if puntos_clase.shape[0] == 0:
-            return preds  # No hay puntos de la clase objetivo para procesar
-
-        # Construir un KDTree con los puntos de la clase objetivo detectados
-        kdtree = cKDTree(puntos_clase)
-
-        # Filtrar puntos que cumplen con la altura mínima , no pertenecen a la clase objetivo y son de la clase default
-        mask_altura = xyz[:, 2] > altura_exclusion
-        mask_no_objetivo = preds != clase_objetivo
-        mask_default_pts = xyz[:,3] != 12.
-        mask_candidatos = mask_altura & mask_no_objetivo & mask_default_pts
-
-        # Buscar vecinos en el radio permitido para los puntos candidatos
-        puntos_candidatos = xyz[mask_candidatos]
-        vecinos_idx = kdtree.query_ball_point(puntos_candidatos, r=radio_asignacion)
-
-        # Reasignar etiquetas para los puntos con vecinos en la clase objetivo
-        indices_candidatos = np.where(mask_candidatos)[0]
-        for i, vecinos in zip(indices_candidatos, vecinos_idx):
-            if len(vecinos) > 0:
-                preds[i] = clase_objetivo
-
-    return preds
-
 
 
 def apply_ground_postprocess(preds, pc, feature_index=8, ground_class=0):
@@ -810,47 +764,6 @@ def sliding_window_coords(point_cloud, stepSize_x=10, stepSize_y=10, windowSize=
         return towers, center_w
 
 
-def remove_outliers(files_path, max_z=100.0):
-    dir_path = os.path.dirname(files_path)
-    path_norm_dir = os.path.join(dir_path, 'data_without_outliers')
-    if not os.path.exists(path_norm_dir):
-        os.makedirs(path_norm_dir)
-
-    files = glob.glob(os.path.join(files_path, '*.las'))
-    for file in progressbar(files):
-        fileName = file.split('/')[-1].split('.')[0]
-        data_f = laspy.read(file)
-
-        try:
-            # check file is not empty
-            if len(data_f.x) > 0:
-
-                points = np.vstack((data_f.x, data_f.y, data_f.HeightAboveGround, data_f.classification,
-                                    data_f.intensity,
-                                    data_f.return_number,
-                                    data_f.red,
-                                    data_f.green,
-                                    data_f.blue
-                                    ))
-
-                # Remove outliers (points above max_z)
-                points = points[:, points[2] <= max_z]
-                # Remove points z < 0
-                points = points[:, points[2] >= 0]
-
-                if points[2].max() > max_z:
-                    print('Outliers not removed correctly!!')
-
-                if points.shape[1] > 0:
-                    f_path = os.path.join(path_norm_dir, fileName)
-                    with open(f_path + '.pkl', 'wb') as f:
-                        pickle.dump(points, f)
-            else:
-                print(f'File {fileName} is empty')
-        except Exception as e:
-            print(f'Error {e} in file {fileName}')
-
-
 def normalize_LAS_data(files_path, max_z=100.0):
     dir_path = os.path.dirname(files_path)
     path_norm_dir = os.path.join(dir_path, 'dataset_input_model')
@@ -889,57 +802,6 @@ def normalize_LAS_data(files_path, max_z=100.0):
         except Exception as e:
             print(f'Error {e} in file {fileName}')
 
-
-def normalize_pickle_data(files_path, max_z=100.0, max_intensity=5000, dir_name=''):
-    dir_path = os.path.dirname(files_path)
-    path_out_dir = os.path.join(dir_path, dir_name)
-    if not os.path.exists(path_out_dir):
-        os.makedirs(path_out_dir)
-
-    files = glob.glob(os.path.join(files_path, '*.pkl'))
-    for file in progressbar(files):
-        fileName = file.split('/')[-1].split('.')[0]
-        with open(file, 'rb') as f:
-            pc = pickle.load(f)
-        # print(pc.shape)  # [1000,4]
-        # try:
-        # check file is not empty
-        if pc.shape[0] > 0:
-            # normalize axes
-            pc[:, 0] = (pc[:, 0] - pc[:, 0].min()) / (pc[:, 0].max() - pc[:, 0].min())
-            pc[:, 1] = (pc[:, 1] - pc[:, 1].min()) / (pc[:, 1].max() - pc[:, 1].min())
-            pc[:, 2] = pc[:, 2] / max_z
-
-            # normalize intensity
-            pc[:, 4] = pc[:, 4] / max_intensity
-            pc[:, 4] = np.clip(pc[:, 4], 0, max_intensity)
-
-            # return number
-            # number of returns
-
-            # normalize color
-            pc[:, 7] = pc[:, 7] / 65536.0
-            pc[:, 8] = pc[:, 8] / 65536.0
-            pc[:, 9] = pc[:, 9] / 65536.0
-
-            # todo add nir and ndv
-
-            # Remove outliers (points above max_z)
-            pc = pc[pc[:, 2] <= 1]
-            # Remove points z < 0
-            pc = pc[pc[:, 2] >= 0]
-
-            if pc[:, 2].max() > 1:
-                print('Outliers not removed correctly!!')
-
-            if pc.shape[0] > 0:
-                f_path = os.path.join(path_out_dir, fileName)
-                with open(f_path + '.pkl', 'wb') as f:
-                    pickle.dump(pc, f)
-        else:
-            print(f'File {fileName} is empty')
-        # except Exception as e:
-        #     print(f'Error {e} in file {fileName}')
 
 
 def fps(pc, n_samples):
@@ -1094,7 +956,7 @@ def get_sampled_sequence(pc, ids, n_points):
     except Exception as e:
         print(f"Error during reshaping: {e}")
         print(f"Shape pc: {pc.shape}")
-        print(f"Shape pc3: {pc_out.shape}")
+        print(f"Shape pc out: {pc_out.shape}")
 
     return pc_out, ids, indices
 
@@ -1215,7 +1077,7 @@ def recalibrate_batchnorm(model, dataloader, num_batches=10, device='cuda'):
     model.eval()  # Switch back to evaluation mode
 
 
-def store_las(array, output_dir, f_name='predictions.las'):
+def store_las(array, output_dir, f_name='predictions.las', las_version="1.4"):
     """
     Store LAS file
     To open with Terrassolid -> version = "1.2" point_format=3
@@ -1223,6 +1085,7 @@ def store_las(array, output_dir, f_name='predictions.las'):
     :param array: points of tile with predicted classes, atributes: id, x, y, z, class
     :param output_dir: path to store las file
     :param f_name: name of file
+    :param las_version: version of LAS file
     :return: None
 
     ***DO NOT CHANGE THIS CODE TO STORE POINTS CORRECTLY!***
@@ -1231,9 +1094,10 @@ def store_las(array, output_dir, f_name='predictions.las'):
     classes = array[:, 3].astype('int')
     classes[classes==1]=15
     classes[classes==2]=14
-    classes[classes==4]=18
+    classes[classes==3]=68
 
-    if classes.max() > 31:
+   # Create a new header
+    if las_version == "1.4":
         header = laspy.LasHeader(point_format=6, version="1.4")
     else:
         header = laspy.LasHeader(point_format=3, version="1.2")

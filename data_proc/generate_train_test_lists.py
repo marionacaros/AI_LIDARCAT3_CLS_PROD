@@ -8,8 +8,8 @@ import json
 path_dict = 'dicts'
 
 # set variables
-path_1="/dades/LIDAR/towers_detection/TRAIN_Ter/TER-edicioTorres_80x80_s10_p8k_f32"
-path_2="/dades/LIDAR/towers_detection/TRAIN_618blocs"
+path_1="/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32"
+path_2="/dades/LIDAR/towers_detection/TRAIN_618blocs_80x80_s10_p8k_f32"
 
 augm = 6
 o_path = 'train_test_files/Lv3Train_towers_80x80_augm'+str(augm)+'/'
@@ -114,7 +114,7 @@ for file in paths_all:
     # file_name = file.split('/')[-1]  # Extract just the filename from the path
 
     # if blockName in set(tiles['train']):
-    # use all for training
+    # TODO use all for training
     train_file.write( file + '\n')
 
     if blockName in set(tiles['val']):

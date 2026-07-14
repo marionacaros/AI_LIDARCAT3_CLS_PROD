@@ -5,6 +5,7 @@ import numpy as np
 import torch
 import sys
 import logging
+from scipy.spatial import cKDTree
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
@@ -34,9 +35,10 @@ logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
 N_CLASSES = 5
 VOTES = 3
 N_SAMPLES = 32  # KNN samples
-MIN_PTS_STORE = 100
-MIN_PTS_OBJ = 50
-MIN_POINTS_WINDTURBINE=500
+MIN_PTS_STORE = 10
+MIN_PTS_TOWER = 50
+MIN_PTS_LINE = 10
+MIN_PTS_WINDTURBINE=500
 MIN_UNCERTAIN_PTS = 10
 global DATASET, DEVICE
 
@@ -61,6 +63,7 @@ def test(output_dir,
         'no_voting': 0,
         'towers': 0,
         'windturbines': 0,
+        'lines': 0,
         'uncertain_pts': []
     }
     MAX_ID = 500_000_000
@@ -71,8 +74,8 @@ def test(output_dir,
         files=list_files,
         return_coord=store,
         keep_labels=True,
-        filtered_paths_file=store_filtered_paths_file,
-        remove_classes=[6, 76, 77, 135, 12]
+        filtered_paths_file=None,
+        # remove_classes=[6, 76, 77, 135, 12] TODO UNCOMMENT
         )
     
     # DataLoader with pin_memory for faster host-to-device transfer
@@ -197,12 +200,11 @@ def test(output_dir,
                 # one hot encoding
                 preds_1hot = torch.nn.functional.one_hot(preds, num_classes=N_CLASSES).to(torch.int64)  # [n_points, classes]
 
-                # check if any of the classes different from 3 has < MIN_POINTS_OBJ
+                # check if any of the classes different from 4 has < MIN_POINTS_OBJ
                 points_per_class = preds_1hot.sum(dim=0).numpy()
-                if points_per_class[1] < MIN_PTS_OBJ and points_per_class[2] < MIN_PTS_OBJ and points_per_class[4] < MIN_PTS_OBJ:
+                if points_per_class[1] < MIN_PTS_TOWER and points_per_class[2] < MIN_PTS_LINE and points_per_class[3] < MIN_PTS_WINDTURBINE:
                     break
                 
-                # ids = ids.view(-1)  # Ensure 1D
                 # Update the preds_tile matrix 
                 preds_tile.scatter_add_(0, ids.unsqueeze(1).expand(-1, N_CLASSES), preds_1hot)
 
@@ -233,36 +235,49 @@ def test(output_dir,
             # For each 80x80 sub-tile:
 
             # If no target object is found skip
-            if points_per_class[1] < MIN_PTS_OBJ and points_per_class[2] < MIN_PTS_OBJ and points_per_class[4] < MIN_PTS_OBJ:
+            if points_per_class[1] < MIN_PTS_TOWER and points_per_class[2] < MIN_PTS_LINE and points_per_class[3] < MIN_PTS_WINDTURBINE:
                 continue
 
             # Get majority class from voting
             preds_block = torch.argmax(preds_tile[ids_ini[:n_o_points].numpy(),:], dim=1).numpy() # [n_points]
             
             # Refine predictions
-            if points_per_class[1] > MIN_PTS_OBJ:
+            if points_per_class[2] > MIN_PTS_LINE:
                 preds_block = refine(xyz, preds_block, clase_objetivo=2, iteraciones=2, radio_asignacion=0.5) # recuperar punts de linia
-            if points_per_class[2] > MIN_PTS_OBJ:
+            if points_per_class[1] > MIN_PTS_TOWER:
                 preds_block = refine(xyz, preds_block, clase_objetivo=1, iteraciones=1, radio_asignacion=1) # recuperar punts de torre
+
+            # If a class does not have enough support, collapse it back to the default class.
+            class_min_points = {
+                1: MIN_PTS_TOWER,
+                2: MIN_PTS_LINE,
+                3: MIN_PTS_WINDTURBINE,
+            }
+            for class_id, min_points in class_min_points.items():
+                if points_per_class[class_id] < min_points:
+                    preds_block[preds_block == class_id] = 4
                 
             xyz_block = np.concatenate((xyz[:, :3], np.expand_dims(preds_block, axis=1).astype(float)), axis=1)  # [n_points, 4]
-            # get points different from class 3 and 0
+            
+            # get points different from DEFAULT CLASS 4 AND GROUND 0
             xyz_block = xyz_block[xyz_block[:, 3] != 0]
-            xyz_block = xyz_block[xyz_block[:, 3] != 3]
+            xyz_block = xyz_block[xyz_block[:, 3] != 4]
 
-            # store objects points into tensor of tile
+            # store object points into tensor of tile
             obj_tile = np.concatenate((obj_tile, xyz_block), axis=0)
 
             del preds, pc
             torch.cuda.empty_cache()
 
             # add objects to counters
-            if points_per_class[1] > MIN_PTS_OBJ:
+            if points_per_class[1] > MIN_PTS_TOWER:
                 counts['towers'] += 1
-            if points_per_class[4] > MIN_PTS_OBJ:
+            if points_per_class[3] > MIN_PTS_WINDTURBINE:
                 counts['windturbines'] += 1
+            if points_per_class[2] > MIN_PTS_LINE:
+                counts['lines'] += 1
 
-    # check if there enough points of target class (e.g. power lines) in the tile
+    # check if there enough points to store the tile
     n_found_points = obj_tile.shape[0]
 
     if n_found_points >= MIN_PTS_STORE:
@@ -282,7 +297,46 @@ def test(output_dir,
         return None, counts
 
     
+def refine(xyz, preds, clase_objetivo=2, iteraciones=1, radio_asignacion=1.0):
+    """
+    Refinar la clasificación de una clase específica en una nube de puntos, evitando modificar puntos en el suelo.
 
+    xyz: np.array de shape (N, 3) con coordenadas XYZ 
+    preds: np.array de shape (N,) con etiquetas de clase.
+    clase_objetivo: La clase a corregir (ej. 2 para torres eléctricas, 1 para líneas, etc.).
+    iteraciones: número de veces que se repite la asignación.
+    radio_asignacion: Radio (en metros) para buscar vecinos.
+
+    Retorna:
+    - labels: etiquetas refinadas
+    """
+    for _ in range(iteraciones):
+        # Filtrar puntos de la clase objetivo
+        mask_clase_objetivo = preds == clase_objetivo
+        puntos_clase = xyz[mask_clase_objetivo]
+
+        if puntos_clase.shape[0] == 0:
+            return preds  # No hay puntos de la clase objetivo para procesar
+
+        # Construir un KDTree con los puntos de la clase objetivo detectados
+        kdtree = cKDTree(puntos_clase)
+
+        # Filtrar puntos que cumplen con la altura mínima , no pertenecen a la clase objetivo y son de la clase default
+        mask_candidatos = preds != clase_objetivo
+        # mask_default_pts = xyz[:,3] != 12. # solapament
+        # mask_candidatos = mask_no_objetivo & mask_default_pts
+
+        # Buscar vecinos en el radio permitido para los puntos candidatos
+        puntos_candidatos = xyz[mask_candidatos]
+        vecinos_idx = kdtree.query_ball_point(puntos_candidatos, r=radio_asignacion)
+
+        # Reasignar etiquetas para los puntos con vecinos en la clase objetivo
+        indices_candidatos = np.where(mask_candidatos)[0]
+        for i, vecinos in zip(indices_candidatos, vecinos_idx):
+            if len(vecinos) > 0:
+                preds[i] = clase_objetivo
+
+    return preds
 
 ####################################################### main #######################################################################################################3
 
@@ -302,8 +356,9 @@ if __name__ == '__main__':
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/Z31/seg_04-07_noRoofc12_192_v3',
                         default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec',
                         help='output directory')
+    
     parser.add_argument('--in_path', type=str,
-                        default='/dades/LIDAR/towers_detection/infer_selec',
+                        default='/dades/LIDAR/towers_detection/INFER_107EbreSelec_80x80_s10_p8k_f64',
                         help='path to the dataset')
     
     parser.add_argument('--n_workers', type=int, default=1, help='number of workers for the dataloader')
@@ -355,12 +410,12 @@ if __name__ == '__main__':
     # Initialize empty arrays
     preds_arr = np.empty(0, dtype=int)
 
-    dataset = 'knn_' + str(N_SAMPLES) + 's_4k' + MODEL_NAME + '_' + DATASET
+    dataset = 'knn_' + str(N_SAMPLES) + 's_4k' + MODEL_NAME + '_' + DATASET # TODO correct
     logging.info(f"Dataset config: {dataset}\n")
 
     with open(os.path.join(args.output_dir, 'results_counts_inferEbre.csv'), mode='w+', newline='') as file:
-                writer = csv.writer(file)
-                writer.writerow(['tile', 'time', 'points_tower', 'points_lines', 'points_windturbines', 'num_towers_detected', 'num_windturbines_detected'])
+                writer = csv.writer(file, delimiter=';')
+                writer.writerow(['tile', 'time', 'points_tower', 'points_lines', 'points_windturbines', 'num_towers_detected', 'num_lines_detected', 'num_windturbines_detected'])
 
     for i, tile in enumerate(tiles):
         print(f'--------- TILE: {tile} --------- ')  
@@ -382,7 +437,7 @@ if __name__ == '__main__':
         if xyz_tile is not None:
             # store las
             out_filename = tile + '.las'
-            store_las(xyz_tile, args.output_dir, out_filename)
+            store_las(xyz_tile, args.output_dir, out_filename, las_version="1.4")
             found_obj=True
 
         # tile name, time, len(test_files), counts uncertain, sure_pc, no_voting_4k, found_obj
@@ -391,8 +446,8 @@ if __name__ == '__main__':
         if found_obj:
             # store csv with tile name, time, num. points
             with open(os.path.join(args.output_dir, 'results_counts_inferEbre.csv'), mode='a', newline='') as file:
-                writer = csv.writer(file)
-                writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]),len(xyz_tile[xyz_tile[:,3]==4]), counts['towers'], counts['windturbines']])
+                writer = csv.writer(file, delimiter=';')
+                writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]),len(xyz_tile[xyz_tile[:,3]==4]), counts['towers'], counts['lines'], counts['windturbines']])
 
     time_min = round((time.time() - start_time) / 60, 3)
     print("--- TOTAL TIME: %s min ---" % str(time_min))

@@ -36,17 +36,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, help='input directory where LAZ files are stored',
                         # default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
-                        default='/mnt/lidar_BK/LAZ_L3v1_Backup')
+                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/TER_Edicioc14-15')
+                        # default='/mnt/lidar_BK/LAZ_L3v1_Backup')
     parser.add_argument('--file_list', type=str, 
-                        default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
+                        # default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
                         help='optional text file with laz file names to process instead of globbing in_path')
     parser.add_argument('--out_path', type=str,  help='output directory where processed files are stored',
-                        # default='/dades/LIDAR/towers_detection/TRAIN_618blocs')
-                        default='/dades/LIDAR/towers_detection/INFER_107EbreSelec')
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3-TestB09EdicioTorres')
+                        # default='/dades/LIDAR/towers_detection/TRAIN_618blocs_80x80_s10_p8k_f32')
+                        # default='/dades/LIDAR/towers_detection/INFER_107EbreSelec_80x80_s10_p8k_f64')
+                        default='/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32')
+                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3')
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
-                        # default='LIDARCAT3', 
-                        default='LIDARCAT3-selecInferTorres', 
+                        # default='LIDARCAT3-editat', 
+                        default='TerLiDAR', 
+                        # default='LIDARCAT3-selecInferTorres', 
                         )
     parser.add_argument('--store_double', action='store_true', help='store tensors as double precision')
 
@@ -55,7 +58,7 @@ def main():
     parser.add_argument('--stride', type=int, default=10)
     parser.add_argument('--max_height', type=float, default=200.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
-    parser.add_argument('--num_cpus', type=int, default=8, help='number of CPUs for multiprocessing')
+    parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
     parser.add_argument('--max_n_pts', type=int, default=400000, help='max points for preprocessing')
 
     args = parser.parse_args()
@@ -257,6 +260,9 @@ def split_pointcloud(f):
 
                                     if pc_w.shape[0] >= N_POINTS:
                                         out_fileName = os.path.join(OUT_PATH, fileName)
+                                        if os.path.exists(out_fileName + '.pt'):
+                                            logging.info(f'Skipping existing file: {out_fileName}.pt')
+                                            continue
 
                                         if STORE_DOUBLE:
                                             torch.save(torch.DoubleTensor(pc_w), out_fileName + '.pt')

@@ -18,7 +18,7 @@ HAG_LOG_ALPHA = 20
 # --- test settings 
 VOTES = 0
 N_SAMPLES = 0 # KNN samplings of a point cloud
-MIN_PTS_OBJ = 20
+MIN_PTS_TOWER = 20
 MIN_PTS_STORE = 40
 MAX_ID = 500_000_000
 

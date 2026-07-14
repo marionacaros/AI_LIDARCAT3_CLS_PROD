@@ -82,7 +82,7 @@ def infer(
             # ----------------- postprocessing functions -----------------------------------
             preds = apply_ground_postprocess(preds, pc, feature_index=5)  # feature_index=5 corresponds to is_ground in the input features
 
-            preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_OBJ)
+            preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_TOWER)
 
             preds = rm_vehicles_above_threshold(preds, pc, threshold=hag_thresh, max_hag=50.)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------
@@ -113,7 +113,7 @@ def infer(
             torch.cuda.empty_cache()
 
             # add objects to counters
-            counts['vehicles'] += (points_per_class[:, 1] > MIN_PTS_OBJ).sum().item()
+            counts['vehicles'] += (points_per_class[:, 1] > MIN_PTS_TOWER).sum().item()
 
     if ids_all:
         ids_all = np.concatenate(ids_all)

@@ -104,7 +104,7 @@ def test(output_dir,
             # ----------------- postprocessing functions -----------------------------------
             preds = apply_ground_postprocess(preds, pc, feature_index=5)  # feature_index=5 corresponds to is_ground in the input features
 
-            preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_OBJ)
+            preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_TOWER)
             # Remove vehicle predictions that are above a certain height threshold when it is not a bridge
             preds = rm_vehicles_above_threshold(preds, pc, threshold=4., max_hag=50.)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------

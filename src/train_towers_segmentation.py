@@ -103,14 +103,8 @@ def train(
     with open(val_files_path, 'r') as f:
         val_files = f.read().splitlines()
 
-    # with open(val2_files_path, 'r') as f:
-        # val2_files = f.read().splitlines()
-
     print(f'len train files: {len(train_files)}')
     print(f'len val files: {len(val_files)}')
-    # print(f'len val2 files: {len(val2_files)}')
-
-    # val_files = val_files + val2_files
 
     random.shuffle(train_files)
 
@@ -124,8 +118,8 @@ def train(
                                 remove_classes=[6, 76, 77, 135, 12], # taulat, façanes, soroll, solapament
                                 sample_below2m=False,
                                 color_dropout=COLOR_DROPOUT,
-                                check_files=True,
-                                filtered_paths_filename='train_test_files/train_files.txt'
+                                check_files=False,
+                                # filtered_paths_filename='train_test_files/train_files.txt'
                                 )
     val_dataset = CAT3Dataset(
                                 task='segmentation',
@@ -133,11 +127,11 @@ def train(
                                 files=val_files,
                                 fixed_num_points=True,
                                 is_train=True,
-                                remove_classes=[6, 76, 77, 135, 12],
+                                # remove_classes=[6, 76, 77, 135, 12],
                                 sample_below2m=False,
                                 color_dropout=0.0,
-                                check_files=True,
-                                filtered_paths_filename='train_test_files/val_files.txt'
+                                check_files=False,
+                                # filtered_paths_filename='train_test_files/val_files.txt'
                                 )
 
 
