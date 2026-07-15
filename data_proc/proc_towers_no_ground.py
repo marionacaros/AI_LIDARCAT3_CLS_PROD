@@ -35,8 +35,8 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, help='input directory where LAZ files are stored',
-                        # default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
-                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/TER_Edicioc14-15')
+                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
+                        # default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/TER_Edicioc14-15')
                         # default='/mnt/lidar_BK/LAZ_L3v1_Backup')
     parser.add_argument('--file_list', type=str, 
                         # default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
@@ -44,16 +44,17 @@ def main():
     parser.add_argument('--out_path', type=str,  help='output directory where processed files are stored',
                         # default='/dades/LIDAR/towers_detection/TRAIN_618blocs_80x80_s10_p8k_f32')
                         # default='/dades/LIDAR/towers_detection/INFER_107EbreSelec_80x80_s10_p8k_f64')
-                        default='/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32')
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3')
+                        # default='/dades/LIDAR/towers_detection/INFER_filtreEdif_107EbreSelec_80x80_s10_p4k_f64')
+                        # default='/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32')
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3_TRAIN_NoEdif_618blocs_80x80_s10_p4k_f32')
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
-                        # default='LIDARCAT3-editat', 
-                        default='TerLiDAR', 
+                        default='LIDARCAT3-editat', 
+                        # default='TerLiDAR', 
                         # default='LIDARCAT3-selecInferTorres', 
                         )
     parser.add_argument('--store_double', action='store_true', help='store tensors as double precision')
 
-    parser.add_argument('--n_points', type=int, default=8000)
+    parser.add_argument('--n_points', type=int, default=4096, help='number of points to sample per window')
     parser.add_argument('--w_size', type=int, default=80)
     parser.add_argument('--stride', type=int, default=10)
     parser.add_argument('--max_height', type=float, default=200.0)
@@ -91,10 +92,9 @@ def main():
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
     logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')
     logging.info(f'OVERLAP: {args.stride} m. moving {STRIDE} m.')
-    logging.info(f'CPUS: {args.num_cpus}')
-    logging.info(f'Input path: {args.in_path}')
-    logging.info(f'Output path: {args.out_path}')
     logging.info(f'Num of files: {len(files)}')
+    for arg_name, arg_value in vars(args).items():
+        logging.info(f'  {arg_name}: {arg_value}')   
     logging.info('----------------------------------------------------------------')
 
     if not os.path.exists(args.out_path):
@@ -169,8 +169,8 @@ def split_pointcloud(f):
             sampled_indices = np.random.choice(pc.shape[0], int(pc.shape[0] * fraction), replace=False)
             pc = pc[sampled_indices,:]
 
-        # Filter unwanted classes
-        invalid_classes = {7, 9, 18, 135, 12} # eliminem soroll, aigua i solapament
+        # Filter/Remove unwanted classes
+        invalid_classes = {7, 9, 18, 135, 12, 6, 76, 77} # eliminem soroll, aigua i solapament
         pc = pc[~np.isin(pc[:, 3], list(invalid_classes))]
 
         # Filter out invalid distance values

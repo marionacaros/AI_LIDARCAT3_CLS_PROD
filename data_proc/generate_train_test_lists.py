@@ -35,7 +35,7 @@ for path in [path_1, path_2]:
         paths_wind = paths_wind + glob.glob(path + '/wind*pt')
         print(f'Example train path: {paths_towers[-1]}')
 
-# remove 50% of pc without objects to fasten training
+# remove 60% of pc without objects to fasten training
 random.shuffle(paths_pc)
 
 len_all = len(paths_pc) + len(paths_wind) + len(paths_lines) + len(paths_towers) 
@@ -44,8 +44,8 @@ print(f'paths_towers: {len(paths_towers)}')
 print(f'paths_lines: {len(paths_lines)}')
 print(f'paths_wind: {len(paths_wind)}')
 print(f'paths_pc: {len(paths_pc)}')
-paths_pc = paths_pc[:int(len(paths_pc)*0.5)]
-print(f'paths_pc: {len(paths_pc)}')
+paths_pc = paths_pc[:int(len(paths_pc)*0.4)]
+print(f'paths_pc after reduction: {len(paths_pc)}')
 
 paths_all = paths_towers + paths_lines + paths_wind + paths_pc
 
@@ -55,7 +55,7 @@ if augm>0:
         train_paths = train_paths + paths_lines
         train_paths = train_paths + paths_wind 
     train_paths = train_paths + paths_pc
-    print(f'files after augmentation: {len(train_paths)}')
+    print(f'files after augmentation and pc reduction: {len(train_paths)}')
 
 len_all = len(train_paths)
 
@@ -105,6 +105,10 @@ train_file = open(o_path + 'train_files.txt', 'w')
 val_file = open(o_path + 'val_files.txt', 'w')
 test_file = open(o_path + 'test_files.txt', 'w')
 
+train_count = 0
+val_count = 0
+test_count = 0
+
 with open(path_dict + '/dataset_tiles_partition_LIDARCAT3towers.json', 'r') as f:
     tiles = json.load(f)
 
@@ -113,17 +117,24 @@ for file in paths_all:
     blockName = int(s[-6:])  # Extract just the block name from the path
     # file_name = file.split('/')[-1]  # Extract just the filename from the path
 
-    # if blockName in set(tiles['train']):
-    # TODO use all for training
-    train_file.write( file + '\n')
+    # if blockName in set(tiles['val']):
+        # val_file.write(file + '\n')
+        # val_count += 1
 
-    if blockName in set(tiles['val']):
-        val_file.write(file + '\n')
-
-    elif blockName in set(tiles['test']):
+    if blockName in set(tiles['test']):
         test_file.write(file + '\n')
+        test_count += 1
+
+    # if blockName in set(tiles['train']):
+    else:
+        train_file.write( file + '\n')
+        train_count += 1
 
 # Close all the file objects
 train_file.close()
 val_file.close()
 test_file.close()
+
+print(f'Num files in train partition: {train_count}')
+print(f'Num files in val partition: {val_count}')
+print(f'Num files in test partition: {test_count}')

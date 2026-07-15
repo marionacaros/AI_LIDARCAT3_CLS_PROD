@@ -40,15 +40,16 @@ def train(
         device='cuda'):
     
     start_time = time.time()
-    logging.info(f"Device: {device}")
 
     # Tensorboard location and plot names
     now = datetime.datetime.now()
-    location = 'src/runs/prod/'
+    # location = 'src/runs/prod/'
     NAME = now.strftime("%m%d-%H%M") + '_tow' 
-    writer_train = SummaryWriter(location + NAME + '_train')
-    writer_val = SummaryWriter(location + NAME + '_val')
-    logging.info(f"Tensorboard runs: {writer_train.get_logdir()}")
+
+    # Tensorboard
+    # writer_train = SummaryWriter(location + NAME + '_train')
+    # writer_val = SummaryWriter(location + NAME + '_val')
+    # logging.info(f"Tensorboard runs: {writer_train.get_logdir()}")
 
     # Resolve split list path from project root so execution does not depend on cwd.
     if os.path.isabs(path_list_files):
@@ -95,7 +96,7 @@ def train(
 
     # Data
     train_files_path = os.path.join(path_list_files_abs, 'train_files.txt')
-    val_files_path = os.path.join(path_list_files_abs, 'val_files.txt')
+    val_files_path = os.path.join(path_list_files_abs, 'test_files.txt')
 
     with open(train_files_path, 'r') as f:
         train_files = f.read().splitlines()
@@ -103,10 +104,8 @@ def train(
     with open(val_files_path, 'r') as f:
         val_files = f.read().splitlines()
 
-    print(f'len train files: {len(train_files)}')
-    print(f'len val files: {len(val_files)}')
-
     random.shuffle(train_files)
+    random.shuffle(val_files)
 
     # Initialize datasets
     train_dataset = CAT3Dataset(
@@ -115,11 +114,11 @@ def train(
                                 files=train_files, 
                                 fixed_num_points=True,
                                 is_train=True,
-                                remove_classes=[6, 76, 77, 135, 12], # taulat, façanes, soroll, solapament
+                                # remove_classes=[6, 76, 77, 135, 12], # taulat, façanes, soroll, solapament
                                 sample_below2m=False,
                                 color_dropout=COLOR_DROPOUT,
                                 check_files=False,
-                                # filtered_paths_filename='train_test_files/train_files.txt'
+                                # filtered_paths_filename='train_test_files/filtered_train_files.txt'
                                 )
     val_dataset = CAT3Dataset(
                                 task='segmentation',
@@ -131,10 +130,12 @@ def train(
                                 sample_below2m=False,
                                 color_dropout=0.0,
                                 check_files=False,
-                                # filtered_paths_filename='train_test_files/val_files.txt'
+                                # filtered_paths_filename='train_test_files/filtered_val_files.txt'
                                 )
 
-
+    logging.info(f"--------------------------------------------------")
+    logging.info(f'MODEL NAME: {NAME}')
+    logging.info(f"--------------------------------------------------")
     logging.info(f'Samples for training: {len(train_dataset)}')
     logging.info(f'Samples for validation: {len(val_dataset)}')
     logging.info(f'Task: {train_dataset.task}')
@@ -168,8 +169,9 @@ def train(
                            weight_decay=1e-4)
 
     c_weights = [0.5, 2, 2, 1, 1]  # ground, towers, lines, wind turbine, surrounding
+    logging.info(f'Weights: {c_weights}\n')
+
     c_weights = torch.tensor(c_weights).float().to(device)
-    print(f'Weights: {c_weights}')
 
     # loss
     ls = 0.0
@@ -183,19 +185,20 @@ def train(
 
 
     if model_checkpoint:
-        print('Loading checkpoint')
         checkpoint = torch.load(model_checkpoint)
         pointnet.load_state_dict(checkpoint['model'])
         optimizer.load_state_dict(checkpoint['optimizer'])
         optimizer.param_groups[0]['lr'] = learning_rate
 
-        logging.info('---------- Checkpoint loaded ----------')
+        logging.info('************ Checkpoint loaded *******************')
         model_name = model_checkpoint.split('/')[-1].split('.')[0].split(':')[0]
         logging.info(f'Model name: {model_name} ')
         logging.info(f"Weights: {checkpoint['weights'].cpu().numpy()}")
         logging.info(f"Batch size: { checkpoint['batch_size']}")
         logging.info(f"Learning rate: {checkpoint['lr']}")
         logging.info(f"Number of points: {checkpoint['number_of_points']}")
+        logging.info('**************************************************')
+
 
     scheduler_cosine = optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs-10)  
 
@@ -225,7 +228,7 @@ def train(
 
         # --------------------------------------------- train loop ---------------------------------------------
         for data in train_dataloader:
-            metrics, targets, preds = train_loop(data, optimizer, ce_loss, pointnet, writer_train,
+            metrics, targets, preds = train_loop(data, optimizer, ce_loss, pointnet, None,
                                                  True, epoch, device=device, model_name=NAME)
             targets = targets.view(-1)
             preds = preds.view(-1)
@@ -242,12 +245,17 @@ def train(
             iou['ground_train'].append(get_iou_obj(targets, preds, 0))
             iou['tower_train'].append(get_iou_obj(targets, preds, 1))
             iou['wires_train'].append(get_iou_obj(targets, preds, 2))
-            iou['surr_train'].append(get_iou_obj(targets, preds, 4))
             iou['turbine_train'].append(get_iou_obj(targets, preds, 3))
+            iou['surr_train'].append(get_iou_obj(targets, preds, 4))
 
-            # tensorboard
-            epoch_train_loss.append(metrics['loss'].cpu().item())
-            writer_train.add_scalar('loss_iter', np.nanmean(epoch_train_loss[-1]), epoch * len(train_dataloader) + len(epoch_train_loss))
+            train_loss = metrics['loss'].cpu().item()
+
+            wandb.log({"train/batch_loss": train_loss,"epoch": epoch})
+            wandb.log({"train/batch_iou_tower": iou['tower_train'][-1],"epoch": epoch})
+
+            # logging.info(f"Epoch {epoch} - Train loss: {train_loss:.4f} - Train IoU tower: {iou['tower_train'][-1]:.4f} - Train IoU lines: {iou['wires_train'][-1]:.4f}")
+            epoch_train_loss.append(train_loss)
+            # writer_train.add_scalar('loss_iter', np.nanmean(epoch_train_loss[-1]), epoch * len(train_dataloader) + len(epoch_train_loss))
 
         scheduler_cosine.step()
 
@@ -260,11 +268,10 @@ def train(
             with torch.no_grad():
 
                 for data in val_dataloader:
-                    metrics, targets, preds = train_loop(data, optimizer, ce_loss, pointnet, writer_val,
+                    metrics, targets, preds = train_loop(data, optimizer, ce_loss, pointnet, None,
                                                         False, 1, device=device, model_name=NAME)
                     targets = targets.view(-1)
                     preds = preds.view(-1)
-                    # metrics = get_accuracy(preds, targets, metrics)
 
                     iou['ground_val'].append(get_iou_obj(targets, preds, 0))
                     iou['tower_val'].append(get_iou_obj(targets, preds, 1))
@@ -272,67 +279,61 @@ def train(
                     iou['turbine_val'].append(get_iou_obj(targets, preds, 3))
                     iou['surr_val'].append(get_iou_obj(targets, preds, 4))
 
-                    # tensorboard
-                    epoch_val_loss.append(metrics['loss'].cpu().item())  # in val ce_loss and total_loss are the same
-                    # epoch_val_acc.append(metrics['accuracy'])
-                    writer_val.add_scalar('loss_iter', np.nanmean(epoch_val_loss[-1]), epoch * len(val_dataloader) + len(epoch_val_loss))
+                    val_loss = metrics['loss'].cpu().item()  # in val ce_loss and total_loss are the same
+
+                    epoch_val_loss.append(val_loss)
+
+                    # writer_val.add_scalar('loss_iter', np.nanmean(epoch_val_loss[-1]), epoch * len(val_dataloader) + len(epoch_val_loss))
 
         # ------------------------------------------------------------------------------------------------------
         # Save checkpoint
-        if np.mean(epoch_val_loss) < best_vloss:
+        mean_epoch_val_loss = np.mean(epoch_val_loss)
+        if mean_epoch_val_loss < best_vloss:
             name = NAME
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, None,
                             batch_size, learning_rate, n_points, weights=c_weights, 
                             color_dropout=COLOR_DROPOUT)
-            print(f'model {name} saved at epoch {epoch}')
+            logging.info(f"Model saved at epoch {epoch} - Val loss: {mean_epoch_val_loss:.4f} - Val IoU tower: {np.mean(iou['tower_val']):.4f}")
+
             epochs_since_improvement = 0
-            best_vloss = np.mean(epoch_val_loss)
+            best_vloss = mean_epoch_val_loss
 
         else:
-            # if epoch < 50:
-                # epochs_since_improvement += 5
-            # else:
             epochs_since_improvement += 1
-        
-        # if epochs_since_improvement > 100:
-        #     break
 
-        if epoch > 0:
-            iou_tower_val = round(iou['tower_val'][-1]*100,2)
+            if epoch > 10:
 
-            name = NAME + '_e' + str(epoch) + '_iou' + str(iou_tower_val)
-            save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, None,
-                            batch_size, learning_rate, n_points, weights=c_weights, 
-                            color_dropout=COLOR_DROPOUT)
-            print(f'model {name} saved at epoch {epoch} with val IoU tower: {best_iou_tower:.4f} and val IoU lines: {iou["wires_val"][-1]:.4f}')
+                name = NAME + '_e' + str(epoch) + '_iou' + str(np.mean(iou['tower_val'])*100)[:4]
+                save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, None,
+                                batch_size, learning_rate, n_points, weights=c_weights, 
+                                color_dropout=COLOR_DROPOUT)
+                logging.info(f"Model saved at epoch {epoch} - Val loss: {mean_epoch_val_loss:.4f} - Val IoU tower: {np.mean(iou['tower_val']):.4f}")
 
         # Tensorboard
-        writer_train.add_scalar('loss', np.nanmean(epoch_train_loss), epoch)
-        writer_val.add_scalar('loss', np.nanmean(epoch_val_loss), epoch)
-        writer_val.add_scalar('epochs_since_improvement', epochs_since_improvement, epoch)
-        writer_val.add_scalar('learning_rate', optimizer.param_groups[0]['lr'], epoch)
-        writer_train.add_scalar('_iou_ground', np.nanmean(iou['ground_train']), epoch)
-        writer_train.add_scalar('_iou_tower', np.nanmean(iou['tower_train']), epoch)
-        writer_train.add_scalar('_iou_surr', np.nanmean(iou['surr_train']), epoch)
-        writer_train.add_scalar('_iou_wires', np.nanmean(iou['wires_train']), epoch)
-        writer_train.add_scalar('_iou_wind_turbine', np.nanmean(iou['turbine_train']), epoch)
-        writer_train.flush()
+        # writer_train.add_scalar('loss', np.nanmean(epoch_train_loss), epoch)
+        # writer_val.add_scalar('loss', np.nanmean(epoch_val_loss), epoch)
+        # writer_val.add_scalar('epochs_since_improvement', epochs_since_improvement, epoch)
+        # writer_val.add_scalar('learning_rate', optimizer.param_groups[0]['lr'], epoch)
+        # writer_train.add_scalar('_iou_ground', np.nanmean(iou['ground_train']), epoch)
+        # writer_train.add_scalar('_iou_tower', np.nanmean(iou['tower_train']), epoch)
+        # writer_train.add_scalar('_iou_surr', np.nanmean(iou['surr_train']), epoch)
+        # writer_train.add_scalar('_iou_wires', np.nanmean(iou['wires_train']), epoch)
+        # writer_train.add_scalar('_iou_wind_turbine', np.nanmean(iou['turbine_train']), epoch)
+        # writer_train.flush()
         
-        if run_val:
-            writer_val.add_scalar('_iou_tower', np.nanmean(iou['tower_val']), epoch)
-            writer_val.add_scalar('_iou_ground', np.nanmean(iou['ground_val']), epoch)
-            writer_val.add_scalar('_iou_surr', np.nanmean(iou['surr_val']), epoch)
-            writer_val.add_scalar('_iou_wires', np.nanmean(iou['wires_val']), epoch)
-            writer_val.add_scalar('_iou_wind_turbine', np.nanmean(iou['turbine_val']), epoch)
-        writer_val.flush()
+        # if run_val:
+        #     writer_val.add_scalar('_iou_tower', np.nanmean(iou['tower_val']), epoch)
+        #     writer_val.add_scalar('_iou_ground', np.nanmean(iou['ground_val']), epoch)
+        #     writer_val.add_scalar('_iou_surr', np.nanmean(iou['surr_val']), epoch)
+        #     writer_val.add_scalar('_iou_wires', np.nanmean(iou['wires_val']), epoch)
+        #     writer_val.add_scalar('_iou_wind_turbine', np.nanmean(iou['turbine_val']), epoch)
+        # writer_val.flush()
 
         # Weights & Biases logging
         wandb.log({
             "epoch": epoch,
             "train/loss": np.nanmean(epoch_train_loss),
             "val/loss": np.nanmean(epoch_val_loss),
-            # "train/accuracy": np.nanmean(epoch_train_acc),
-            # "val/accuracy": np.nanmean(epoch_val_acc),
             "learning_rate": optimizer.param_groups[0]['lr'],
             "epochs_since_improvement": epochs_since_improvement,
             "train/iou_Terreny": np.nanmean(iou['ground_train']),
@@ -347,7 +348,7 @@ def train(
             "val/iou_Altres": np.nanmean(iou['surr_val']),
         })
 
-    print("--- TOTAL TIME: %s h ---" % (round((time.time() - start_time) / 3600, 3)))
+    logging.info("--- TOTAL TIME: %s h ---" % (round((time.time() - start_time) / 3600, 3)))
     wandb.finish()
 
 def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=True,
@@ -418,6 +419,13 @@ if __name__ == '__main__':
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
 
     args = parser.parse_args()
+
+    logging.info('------------- Arguments --------------------------')
+    for arg_name, arg_value in vars(args).items():
+        logging.info(f'  {arg_name}: {arg_value}')   
+    
+    logging.info('--------------------------------------------------')
+
 
     train(
         args.paths_list_files,

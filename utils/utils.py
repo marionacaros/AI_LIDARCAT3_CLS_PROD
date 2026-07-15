@@ -1077,7 +1077,7 @@ def recalibrate_batchnorm(model, dataloader, num_batches=10, device='cuda'):
     model.eval()  # Switch back to evaluation mode
 
 
-def store_las(array, output_dir, f_name='predictions.las', las_version="1.4"):
+def store_las(array, output_dir, f_name='predictions.las', las_version="1.4", classes_id=[15, 14, 68]):
     """
     Store LAS file
     To open with Terrassolid -> version = "1.2" point_format=3
@@ -1092,9 +1092,9 @@ def store_las(array, output_dir, f_name='predictions.las', las_version="1.4"):
     """
     # Modify class values to standard LAS values
     classes = array[:, 3].astype('int')
-    classes[classes==1]=15
-    classes[classes==2]=14
-    classes[classes==3]=68
+    classes[classes==1]=classes_id[0]
+    classes[classes==2]=classes_id[1]
+    classes[classes==3]=classes_id[2]
 
    # Create a new header
     if las_version == "1.4":

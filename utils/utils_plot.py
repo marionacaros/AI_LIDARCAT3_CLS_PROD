@@ -75,7 +75,7 @@ def plot_3d_legend(points, labels, name='figure', point_size=1, directory='', se
 
     # colormap
     viridisBig = plt.cm.get_cmap('viridis', 10).reversed()
-    newcolors = viridisBig(np.linspace(0, 0.9, max(len(np.unique(labels)), 5)))
+    newcolors = viridisBig(np.linspace(0, 0.9, max(len(legend_labels), 5)))
     newcolors[0:1, :] = ORANGE
     newcolors[1:2, :] = BLUE
     newcolors[2:3, :] = PINK
@@ -104,7 +104,7 @@ def plot_3d_legend(points, labels, name='figure', point_size=1, directory='', se
     legend_elements = [
         Line2D([0], [0], marker='o', color='w', label=legend_labels[i] if i < len(legend_labels) else f'Label {label}',
             markerfacecolor=newcolors[i % len(newcolors)], markersize=10)
-        for i, label in enumerate(unique_labels)
+        for i, label in enumerate(legend_labels)
     ]
     ax.legend(handles=legend_elements, loc='upper right', title="Categories")
 

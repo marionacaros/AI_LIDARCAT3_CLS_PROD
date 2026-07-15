@@ -255,7 +255,7 @@ def test(output_dir,
             class_ids = torch.tensor([1, 2, 3], device=points_per_class.device)
             min_points = torch.tensor([MIN_PTS_TOWER, MIN_PTS_LINE, MIN_PTS_WINDTURBINE], device=points_per_class.device)
             unsupported_classes = class_ids[points_per_class.index_select(0, class_ids) < min_points]
-            if unsupported_classes.size > 0:
+            if unsupported_classes.numel() > 0:
                 preds_block[np.isin(preds_block, unsupported_classes.cpu().numpy())] = 4
                 
             xyz_block = np.concatenate((xyz_np[:, :3], np.expand_dims(preds_block, axis=1).astype(float)), axis=1)  # [n_points, 4]
@@ -355,7 +355,8 @@ if __name__ == '__main__':
                         # default='/home/m.caros/work/3DSemanticSegmentation/src/results/test_metrics/knn_test_results',
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/Z31/seg_04-07_noRoofc12_192',
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/Z31/seg_04-07_noRoofc12_192_v3',
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec',
+                        # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec_v2',
                         help='output directory')
     
     parser.add_argument('--in_path', type=str,
@@ -438,7 +439,7 @@ if __name__ == '__main__':
         if xyz_tile is not None:
             # store las
             out_filename = tile + '.las'
-            store_las(xyz_tile, args.output_dir, out_filename, las_version="1.4")
+            store_las(xyz_tile, args.output_dir, out_filename, las_version="1.2", classes_id=[15, 14, 18])
             found_obj=True
 
         # tile name, time, len(test_files), counts uncertain, sure_pc, no_voting_4k, found_obj

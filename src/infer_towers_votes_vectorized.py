@@ -247,15 +247,22 @@ def test(output_dir,
             if points_per_class[1] > MIN_PTS_TOWER:
                 preds_block = refine(xyz, preds_block, clase_objetivo=1, iteraciones=1, radio_asignacion=1) # recuperar punts de torre
 
+            # # If a class does not have enough support, collapse it back to the default class.
+            # class_min_points = {
+            #     1: MIN_PTS_TOWER,
+            #     2: MIN_PTS_LINE,
+            #     3: MIN_PTS_WINDTURBINE,
+            # }
+            # for class_id, min_points in class_min_points.items():
+            #     if points_per_class[class_id] < min_points:
+            #         preds_block[preds_block == class_id] = 4
+            # --------------------------------------------------------------------------------------------------------------------------
             # If a class does not have enough support, collapse it back to the default class.
-            class_min_points = {
-                1: MIN_PTS_TOWER,
-                2: MIN_PTS_LINE,
-                3: MIN_PTS_WINDTURBINE,
-            }
-            for class_id, min_points in class_min_points.items():
-                if points_per_class[class_id] < min_points:
-                    preds_block[preds_block == class_id] = 4
+            class_ids = np.array([1, 2, 3], dtype=np.int64)
+            min_points = np.array([MIN_PTS_TOWER, MIN_PTS_LINE, MIN_PTS_WINDTURBINE], dtype=np.int64)
+            unsupported_classes = class_ids[points_per_class[class_ids] < min_points]
+            if unsupported_classes.size > 0:
+                preds_block[np.isin(preds_block, unsupported_classes)] = 4
                 
             xyz_block = np.concatenate((xyz[:, :3], np.expand_dims(preds_block, axis=1).astype(float)), axis=1)  # [n_points, 4]
             
@@ -377,7 +384,7 @@ if __name__ == '__main__':
 
     # load model
     model = load_model(args.model_checkpoint, N_CLASSES, N_FEATURES_TOWERS, device=args.device)
-    MODEL_NAME = args.model_checkpoint.split('/')[-1].split(':')[0]
+    MODEL_NAME = args.model_checkpoint.split('/')[-1].split(':')[0].split('.')[0]
     filter_file= '' #'*ETOHpt303527' 
 
     if not os.path.exists(args.output_dir):
@@ -410,10 +417,10 @@ if __name__ == '__main__':
     # Initialize empty arrays
     preds_arr = np.empty(0, dtype=int)
 
-    dataset = 'knn_' + str(N_SAMPLES) + 's_4k' + MODEL_NAME + '_' + DATASET # TODO correct
+    dataset = 'knn_s' + str(N_SAMPLES) + '_' + str(args.n_sampled_p) + '_' + MODEL_NAME + '_' + DATASET 
     logging.info(f"Dataset config: {dataset}\n")
 
-    with open(os.path.join(args.output_dir, 'results_counts_inferEbre.csv'), mode='w+', newline='') as file:
+    with open(os.path.join(args.output_dir, 'results_counts_' + dataset + '.csv'), mode='w+', newline='') as file:
                 writer = csv.writer(file, delimiter=';')
                 writer.writerow(['tile', 'time', 'points_tower', 'points_lines', 'points_windturbines', 'num_towers_detected', 'num_lines_detected', 'num_windturbines_detected'])
 
@@ -445,7 +452,7 @@ if __name__ == '__main__':
 
         if found_obj:
             # store csv with tile name, time, num. points
-            with open(os.path.join(args.output_dir, 'results_counts_inferEbre.csv'), mode='a', newline='') as file:
+            with open(os.path.join(args.output_dir, 'results_counts_' + dataset + '.csv'), mode='a', newline='') as file:
                 writer = csv.writer(file, delimiter=';')
                 writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]),len(xyz_tile[xyz_tile[:,3]==4]), counts['towers'], counts['lines'], counts['windturbines']])
 
