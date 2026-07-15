@@ -1,7 +1,11 @@
 import argparse
 from tqdm import tqdm
 import sys
-sys.path.append('/home/m.caros/work/3DSemanticSegmentation')
+import os
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
+sys.path.insert(0, PROJECT_ROOT)
+
 from utils.utils import *
 from utils_proc import collect_input_files
 import time
@@ -170,7 +174,7 @@ def split_pointcloud(f):
             pc = pc[sampled_indices,:]
 
         # Filter/Remove unwanted classes
-        invalid_classes = {7, 9, 18, 135, 12, 6, 76, 77} # eliminem soroll, aigua i solapament
+        invalid_classes = {7, 9, 18, 135, 12, 6, 76, 77} # eliminem soroll, aigua , solapament, i edificis (6, 76, 77)
         pc = pc[~np.isin(pc[:, 3], list(invalid_classes))]
 
         # Filter out invalid distance values

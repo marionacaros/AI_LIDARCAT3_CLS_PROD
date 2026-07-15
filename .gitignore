@@ -6,3 +6,4 @@ src/checkpoints/
 data_proc/exported_ply/
 data_proc/imgs_pc/
 notebooks/figures_notebooks/
+notebooks/ignore/
