@@ -39,9 +39,9 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, help='input directory where LAZ files are stored',
-                        # default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
-                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/TER_Edicioc14-15')
-                        # default='/mnt/lidar_BK/LAZ_L3v1_Backup')
+                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
+                        # default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/TER_Edicioc14-15')
+                        # default='/mnt/lidar_BK/LAZ_L3v1_Backup') # per fer inferencia
     parser.add_argument('--file_list', type=str, 
                         # default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
                         help='optional text file with laz file names to process instead of globbing in_path')
@@ -50,11 +50,11 @@ def main():
                         # default='/dades/LIDAR/towers_detection/INFER_107EbreSelec_80x80_s10_p8k_f64')
                         # default='/dades/LIDAR/towers_detection/INFER_filtreEdif_107EbreSelec_80x80_s10_p4k_f64')
                         # default='/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32')
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3_TRAIN_NoEdif_618blocs_80x80_s10_p4k_f32')
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/TRAIN_Ter_NoEdif_80x80_s10_p4k_f32')
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3_TRAIN_NoEdif_618blocs_80x80_s10_p4k_f32')
+                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/TRAIN_Ter_NoEdif_80x80_s10_p4k_f32')
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
-                        # default='LIDARCAT3-editat', 
-                        default='TerLiDAR', 
+                        default='LIDARCAT3-editat', 
+                        # default='TerLiDAR', 
                         # default='LIDARCAT3-selecInferTorres', 
                         )
     parser.add_argument('--store_double', action='store_true', help='store tensors as double precision')

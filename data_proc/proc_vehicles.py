@@ -82,21 +82,20 @@ def main():
     """
 
     parser = argparse.ArgumentParser()
-    parser.add_argument('--in_path', type=str, 
+    parser.add_argument('--in_path', type=str, help='input directory where LAZ files are stored',
                         # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
                         # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
                         default = '/mnt/lidar_BK/LAZ_L3v1_Backup',
                         # default = '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_L3_Rotondes_Parquings',
-                        help='input directory where LAZ files are stored')
-    parser.add_argument('--out_path', 
+                        )
+    parser.add_argument('--out_path',  type=str,  help='output directory where processed files are stored',
                         # default='/dades/LIDAR/vehicle_detection/TRAIN-TERLIDAR-L3-VEHICLES_filtratUrbaBuffer30m',
                         # default='/dades/LIDAR/vehicle_detection/ROTONDES_PARQUINGS_VEHICLES',
                         default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64',
-                        type=str,  help='output directory where processed files are stored')
-    parser.add_argument('--file_list', type=str, 
+                       )
+    parser.add_argument('--file_list', type=str, help='optional text file with laz/las file names to process instead of scanning in_path',
                         default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
-                        help='optional text file with laz/las file names to process instead of scanning in_path')
-
+                        )
     parser.add_argument('--w_size', type=int, default=25, help='window size in meters')
     parser.add_argument('--stride', default=5, type=int, help='overlap window in meters')
     parser.add_argument('--max_height', type=float, default=50.0)
@@ -122,16 +121,9 @@ def main():
     MAX_I = args.max_intensity
     STRIDE = W_SIZE - args.stride
 
+    files = []
     if args.file_list:
-        file_list_path = args.file_list
-        if not os.path.isabs(file_list_path):
-            if os.path.exists(file_list_path):
-                file_list_path = os.path.abspath(file_list_path)
-            else:
-                file_list_path = os.path.abspath(os.path.join(SCRIPT_DIR, '..', file_list_path))
-
-        files = []
-        with open(file_list_path, 'r') as file_handle:
+        with open(args.file_list, 'r') as file_handle:
             for line in file_handle:
                 file_name = line.strip()
                 if not file_name:
