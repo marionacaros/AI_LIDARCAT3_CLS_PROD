@@ -250,8 +250,8 @@ def train(
 
             train_loss = metrics['loss'].cpu().item()
 
-            wandb.log({"train/batch_loss": train_loss,"epoch": epoch})
-            wandb.log({"train/batch_iou_tower": iou['tower_train'][-1],"epoch": epoch})
+            # wandb.log({"train/batch_loss": train_loss,"epoch": epoch})
+            # wandb.log({"train/batch_iou_tower": iou['tower_train'][-1],"epoch": epoch})
 
             # logging.info(f"Epoch {epoch} - Train loss: {train_loss:.4f} - Train IoU tower: {iou['tower_train'][-1]:.4f} - Train IoU lines: {iou['wires_train'][-1]:.4f}")
             epoch_train_loss.append(train_loss)
