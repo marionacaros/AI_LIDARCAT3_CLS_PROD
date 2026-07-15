@@ -39,8 +39,8 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, help='input directory where LAZ files are stored',
-                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
-                        # default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/TER_Edicioc14-15')
+                        # default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/LIDARCAT3_Edicioc14-15-68')
+                        default='/mnt/QPcotLIDev01/LiDAR/ENTRENAMENT_Torres-Linies-Molins_UNIFICAT/TER_Edicioc14-15')
                         # default='/mnt/lidar_BK/LAZ_L3v1_Backup')
     parser.add_argument('--file_list', type=str, 
                         # default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
@@ -50,10 +50,11 @@ def main():
                         # default='/dades/LIDAR/towers_detection/INFER_107EbreSelec_80x80_s10_p8k_f64')
                         # default='/dades/LIDAR/towers_detection/INFER_filtreEdif_107EbreSelec_80x80_s10_p4k_f64')
                         # default='/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32')
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3_TRAIN_NoEdif_618blocs_80x80_s10_p4k_f32')
+                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3_TRAIN_NoEdif_618blocs_80x80_s10_p4k_f32')
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/TRAIN_Ter_NoEdif_80x80_s10_p4k_f32')
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
-                        default='LIDARCAT3-editat', 
-                        # default='TerLiDAR', 
+                        # default='LIDARCAT3-editat', 
+                        default='TerLiDAR', 
                         # default='LIDARCAT3-selecInferTorres', 
                         )
     parser.add_argument('--store_double', action='store_true', help='store tensors as double precision')
@@ -63,14 +64,14 @@ def main():
     parser.add_argument('--stride', type=int, default=10)
     parser.add_argument('--max_height', type=float, default=200.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
-    parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
+    parser.add_argument('--cpus', type=int, default=16, help='number of CPUs for multiprocessing')
     parser.add_argument('--max_n_pts', type=int, default=400000, help='max points for preprocessing')
 
     args = parser.parse_args()
     start_time = time.time()
 
     global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, N_POINTS, MAX_H, STRIDE
-    NUM_CPUS = args.num_cpus
+    NUM_CPUS = args.cpus
     STORE_DOUBLE = args.store_double
     DATASET_NAME = args.dataset_name
     MAX_N_PTS = args.max_n_pts
