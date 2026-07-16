@@ -415,10 +415,17 @@ if __name__ == '__main__':
     parser.add_argument('--batch_size', type=int, default=128, help='batch size')
     parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
     parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
+<<<<<<< HEAD
     parser.add_argument('--n_workers', type=int, default=8, help='number of workers for the dataloader')
     parser.add_argument('--model_checkpoint', type=str,
                         # default='src/checkpoints/0630-1401_tow_e136.pth')
     )
+=======
+    parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
+    parser.add_argument('--model_checkpoint', type=str,
+                        # default='src/checkpoints/0630-1401_tow_e136.pth'
+                        )
+>>>>>>> e8ab9a8a9b1fdc101b9d870402dcb96b74501c21
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
 
     args = parser.parse_args()
