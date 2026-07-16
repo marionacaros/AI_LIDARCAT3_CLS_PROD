@@ -2,13 +2,15 @@ import torch
 import argparse
 import torch.optim as optim
 import time
-from torch.utils.tensorboard import SummaryWriter
+# from torch.utils.tensorboard import SummaryWriter
 import logging
 import datetime
 import random
 import sys
 import wandb
 import os
+from tqdm import tqdm
+
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
@@ -44,7 +46,7 @@ def train(
     # Tensorboard location and plot names
     now = datetime.datetime.now()
     # location = 'src/runs/prod/'
-    NAME = now.strftime("%m%d-%H%M") + '_tow' 
+    NAME = now.strftime("%m%d-%H%M") + '_towNoEdif' 
 
     # Tensorboard
     # writer_train = SummaryWriter(location + NAME + '_train')
@@ -168,7 +170,7 @@ def train(
                            eps=1e-08,
                            weight_decay=1e-4)
 
-    c_weights = [0.5, 2, 2, 1, 1]  # ground, towers, lines, wind turbine, surrounding
+    c_weights = [0.5, 3, 3, 1, 1]  # ground, towers, lines, wind turbine, surrounding
     logging.info(f'Weights: {c_weights}\n')
 
     c_weights = torch.tensor(c_weights).float().to(device)
@@ -206,7 +208,7 @@ def train(
     epochs_since_improvement = 0
     best_iou_tower = 0.0
 
-    for epoch in progressbar(range(epochs)):
+    for epoch in tqdm(range(epochs)):
         epoch_train_loss = []
         epoch_val_loss = []
         iou = {
@@ -408,14 +410,15 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--paths_list_files', type=str,
-                        default='train_test_files/Lv3Train_towers_80x80_augm6')  
+                        default='train_test_files/NoEdif_train_towers_80x80_augm6')  
     parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
     parser.add_argument('--batch_size', type=int, default=128, help='batch size')
-    parser.add_argument('--epochs', type=int, default=200, help='number of epochs')
-    parser.add_argument('--learning_rate', type=float, default=0.0001, help='learning rate')
-    parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
+    parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
+    parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
+    parser.add_argument('--n_workers', type=int, default=8, help='number of workers for the dataloader')
     parser.add_argument('--model_checkpoint', type=str,
-                        default='src/checkpoints/0630-1401_tow_e136.pth')
+                        # default='src/checkpoints/0630-1401_tow_e136.pth')
+    )
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
 
     args = parser.parse_args()
