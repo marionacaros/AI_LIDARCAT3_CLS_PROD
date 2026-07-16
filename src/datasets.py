@@ -7,6 +7,8 @@ import logging
 from utils.utils_plot import *
 import os
 import csv
+import time
+import logging
 
 logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                     level=logging.INFO,
@@ -374,34 +376,51 @@ class CAT3Dataset(data.Dataset):
         self.hag_max_m = float(hag_max_m)
 
 
-        if check_files:
+        # if check_files:
 
-            print(f'Num files before height filtering = {len(self.paths_files)}')
+        #     print(f'Num files before height filtering = {len(self.paths_files)}')
 
-            filtered_files = []
-            if filtered_paths_filename:
-                files_path = os.path.dirname(filtered_paths_filename)
-                if files_path:
-                    os.makedirs(files_path, exist_ok=True)
+        #     filtered_files = []
+        #     if filtered_paths_filename:
+        #         files_path = os.path.dirname(filtered_paths_filename)
+        #         if files_path:
+        #             os.makedirs(files_path, exist_ok=True)
 
-                # Open the file only when persistence is requested.
-                with open(filtered_paths_filename, 'a', newline='') as fid:
-                    writer = csv.writer(fid)
+        #         # Open the file only when persistence is requested.
+        #         with open(filtered_paths_filename, 'a', newline='') as fid:
+        #             writer = csv.writer(fid)
 
-                    for file in self.paths_files:
-                        # Filter condition
-                        if not self.check_file(file):
-                            filtered_files.append(file)
-                            writer.writerow([file])
-            else:
-                for file in self.paths_files:
-                    # Filter condition
-                    if not self.check_file(file):
-                        filtered_files.append(file)
+        #             for file in self.paths_files:
+        #                 # Filter condition
+        #                 if not self.check_file(file):
+        #                     filtered_files.append(file)
+        #                     writer.writerow([file])
+        #     else:
+        #         for file in self.paths_files:
+        #             # Filter condition
+        #             if not self.check_file(file):
+        #                 filtered_files.append(file)
 
-            # 3. Update your class variable and print the final count
-            self.paths_files = filtered_files
-            print(f'Num files after height filtering = {len(self.paths_files)}')
+        #     # 3. Update your class variable and print the final count
+        #     self.paths_files = filtered_files
+        #     print(f'Num files after height filtering = {len(self.paths_files)}')
+
+    
+    def _safe_load_pc(self, point_file, max_retries=6, sleep_time=10):
+        """
+        Safely loads a point cloud file, retrying if the host goes down 
+        (e.g., catching OSError when a mounted drive disconnects).
+        """
+        for attempt in range(max_retries):
+            try:
+                with open(point_file, 'rb') as f:
+                    return torch.load(f)
+            except OSError as e:
+                logging.warning(f"Attempt {attempt + 1}/{max_retries}: Could not open {point_file}. Error: {e}. Sleeping for {sleep_time}s...")
+                time.sleep(sleep_time)
+        
+        logging.error(f"Failed to load {point_file} after {max_retries} retries. Host is definitively down.")
+        raise OSError(f"Host is down: Cannot access {point_file}")
 
 
     def __len__(self):
@@ -435,8 +454,11 @@ class CAT3Dataset(data.Dataset):
         """
         remove = False
 
-        with open(point_file, 'rb') as f:
-            pc = torch.load(f) # [points, 8]
+        # with open(point_file, 'rb') as f:
+        #     pc = torch.load(f) # [points, 8]
+
+        # Safely load the point cloud
+        pc = self._safe_load_pc(point_file) # [points, 8]
 
         pc = pc[~torch.isin(pc[:, 3], torch.tensor(self.remove_classes))]
 
@@ -472,8 +494,11 @@ class CAT3Dataset(data.Dataset):
         xyz_raw = torch.Tensor()
         ids_raw = torch.Tensor()
 
-        with open(point_file, 'rb') as f:
-            pc = torch.load(f)
+        # with open(point_file, 'rb') as f:
+        #     pc = torch.load(f)
+        
+        # Safely load the point cloud
+        pc = self._safe_load_pc(point_file) # [points, 8]
 
         if not self.is_train:
             xyz_raw = pc[:, :3].clone()

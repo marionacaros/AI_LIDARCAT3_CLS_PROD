@@ -8,13 +8,15 @@ import json
 path_dict = 'dicts'
 
 # set variables
-path_1="/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32"
-path_2="/dades/LIDAR/towers_detection/TRAIN_618blocs_80x80_s10_p8k_f32"
+# path_1="/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32"
+# path_2="/dades/LIDAR/towers_detection/TRAIN_618blocs_80x80_s10_p8k_f32"
+path_1='/mnt/QPcotLIDev01/LiDAR/DL_preproc/TRAIN_LIDARCAT3_NoEdif_80x80_s10_p4k_f32'
+path_2='/mnt/QPcotLIDev01/LiDAR/DL_preproc/TRAIN_Ter_NoEdif_80x80_s10_p4k_f32'
 
 augm = 6
-o_path = 'train_test_files/Lv3Train_towers_80x80_augm'+str(augm)+'/'
-print(f'Output path: {o_path}')
 
+o_path = 'train_test_files/NoEdif_train_towers_80x80_augm'+str(augm)+'/'
+print(f'Output path: {o_path}')
 
 if not os.path.exists(o_path):
     os.makedirs(o_path)
@@ -102,7 +104,7 @@ for file in paths_all:
 # ------------------------------------ create textfile from dicts with names of files --------------------------------
 # Create file objects for train, val, and test text files
 train_file = open(o_path + 'train_files.txt', 'w')
-val_file = open(o_path + 'val_files.txt', 'w')
+# val_file = open(o_path + 'val_files.txt', 'w')
 test_file = open(o_path + 'test_files.txt', 'w')
 
 train_count = 0
@@ -132,7 +134,7 @@ for file in paths_all:
 
 # Close all the file objects
 train_file.close()
-val_file.close()
+# val_file.close()
 test_file.close()
 
 print(f'Num files in train partition: {train_count}')

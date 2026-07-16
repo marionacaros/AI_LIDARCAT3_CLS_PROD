@@ -1,0 +1,18 @@
+Output path: train_test_files/NoEdif_train_towers_80x80_augm6/
+Example train path: /mnt/QPcotLIDev01/LiDAR/DL_preproc/TRAIN_LIDARCAT3_NoEdif_80x80_s10_p4k_f32/tower_LIDARCAT3-editat_L3v1ETOHca310737_w107.pt
+Example train path: /mnt/QPcotLIDev01/LiDAR/DL_preproc/TRAIN_Ter_NoEdif_80x80_s10_p4k_f32/tower_TerLiDAR_TERv1ETOHca436652_w174.pt
+files before augmentation: 112142
+paths_towers: 5662
+paths_lines: 1732
+paths_wind: 670
+paths_pc: 104078
+paths_pc after reduction: 41631
+files after augmentation and pc reduction: 90015
+Ratios:
+paths_towers: 37.74%
+paths_lines: 11.54%
+paths_wind: 4.47%
+paths_pc: 46.25%
+Num files in train partition: 47905
+Num files in val partition: 0
+Num files in test partition: 1790
