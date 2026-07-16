@@ -168,7 +168,7 @@ def train(
                            eps=1e-08,
                            weight_decay=1e-4)
 
-    c_weights = [0.5, 2, 2, 1, 1]  # ground, towers, lines, wind turbine, surrounding
+    c_weights = [0.5, 3, 3, 1, 1]  # ground, towers, lines, wind turbine, surrounding
     logging.info(f'Weights: {c_weights}\n')
 
     c_weights = torch.tensor(c_weights).float().to(device)
@@ -411,11 +411,12 @@ if __name__ == '__main__':
                         default='train_test_files/Lv3Train_towers_80x80_augm6')  
     parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
     parser.add_argument('--batch_size', type=int, default=128, help='batch size')
-    parser.add_argument('--epochs', type=int, default=200, help='number of epochs')
-    parser.add_argument('--learning_rate', type=float, default=0.0001, help='learning rate')
+    parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
+    parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
     parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
     parser.add_argument('--model_checkpoint', type=str,
-                        default='src/checkpoints/0630-1401_tow_e136.pth')
+                        # default='src/checkpoints/0630-1401_tow_e136.pth'
+                        )
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
 
     args = parser.parse_args()
