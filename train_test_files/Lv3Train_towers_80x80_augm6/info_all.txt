@@ -1,0 +1,18 @@
+Output path: train_test_files/Lv3Train_towers_80x80_augm6/
+Example train path: /dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32/tower_TerLiDAR_TERv1ETOHca436652_w36.pt
+Example train path: /dades/LIDAR/towers_detection/TRAIN_Lv3_80x80_s10_p8k_f32/tower_LIDARCAT3-editat_L3v1ETOHca316555_w62.pt
+files before augmentation: 112484
+paths_towers: 5665
+paths_lines: 1732
+paths_wind: 670
+paths_pc: 104417
+paths_pc after reduction: 104417
+files after augmentation and pc reduction: 152819
+Ratios:
+paths_towers: 22.24%
+paths_lines: 6.8%
+paths_wind: 2.63%
+paths_pc: 68.33%
+Num files in train partition: 108296
+Num files in val partition: 0
+Num files in test partition: 4188

@@ -402,7 +402,7 @@ def resolve_project_path(path, PROJECT_ROOT):
     return os.path.abspath(path)
 
 
-def load_model(model_checkpoint, n_classes,  n_feat=7, device='cuda'):
+def load_model(model_checkpoint, n_classes,  n_feat=7, device='cuda', return_name=False):
     
     checkpoint = torch.load(model_checkpoint)
 
@@ -438,6 +438,9 @@ def load_model(model_checkpoint, n_classes,  n_feat=7, device='cuda'):
     # # print(table)
     # logging.info(f"Total Trainable Params: {total_params}")
     logging.info('----------------------------------------')
+
+    if return_name == True:
+        return model, model_name
 
     return model
 

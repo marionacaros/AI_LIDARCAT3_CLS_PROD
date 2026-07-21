@@ -89,7 +89,7 @@ def test(output_dir,
     )
 
     preds_tile = torch.zeros((MAX_ID, N_CLASSES), dtype=torch.int64)  
-    obj_tile = np.empty((0, 4), dtype=np.float64)
+    obj_tile = np.empty((0, N_CLASSES - 1), dtype=np.float64)
 
     with torch.no_grad():  # Globally disable gradient computation
         for i, data in enumerate(progressbar(test_dataloader)):
@@ -361,7 +361,7 @@ if __name__ == '__main__':
                         # default='/home/m.caros/work/3DSemanticSegmentation/src/results/test_metrics/knn_test_results',
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/Z31/seg_04-07_noRoofc12_192',
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/Z31/seg_04-07_noRoofc12_192_v3',
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec/torres_linies_molins',
                         help='output directory')
     
     parser.add_argument('--in_path', type=str,
@@ -371,7 +371,7 @@ if __name__ == '__main__':
     parser.add_argument('--n_workers', type=int, default=1, help='number of workers for the dataloader')
     parser.add_argument('--n_sampled_p', type=int, default=4096, help='number of points per point cloud') #TODO Comparar resultats amb 2048
     parser.add_argument('--model_checkpoint', type=str,
-                        default='src/checkpoints/0630-1401_tow_e136.pth',
+                        default='src/checkpoints/best_towers/0716-0955_tow_e297_iou76.7.pth',
                         help='models checkpoint path')
     
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
@@ -386,6 +386,9 @@ if __name__ == '__main__':
     model = load_model(args.model_checkpoint, N_CLASSES, N_FEATURES_TOWERS, device=args.device)
     MODEL_NAME = args.model_checkpoint.split('/')[-1].split(':')[0].split('.')[0]
     filter_file= '' #'*ETOHpt303527' 
+
+    # create output directory with name of model
+    args.output_dir = os.path.join(args.output_dir, 'infer_m'+ MODEL_NAME)
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)

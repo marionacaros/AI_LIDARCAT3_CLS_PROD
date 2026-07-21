@@ -4,14 +4,19 @@ import time
 import torch
 import sys
 import logging
+import os
+import json
+import numpy as np
 
-sys.path.append('/home/m.caros/work/3DSemanticSegmentation')
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
+sys.path.insert(0, PROJECT_ROOT)
+
 from src.datasets import CAT3SamplingDataset
 from src.models.pointnet2_sem_seg import PointNet2
 from utils.utils import *
 from utils.utils_plot import *
 from utils.get_metrics import *
-from prettytable import PrettyTable
 import torch.nn.functional as F
 from src.config import *
 from sklearn.metrics import confusion_matrix
@@ -25,42 +30,28 @@ MIN_PTS_TOWER = 20
 global DATASET, DEVICE
 
 
-def load_model(model_checkpoint, n_classes):
-    checkpoint = torch.load(model_checkpoint)
+def plot_tower_histogram(n_pts_tower, output_dir, plot=True):
+    """Saves n_pts_tower to CSV and plots histogram if plot is True."""
+    if not n_pts_tower:
+        return
+        
+    # Save n_pts_tower to a CSV file
+    csv_path = os.path.join(output_dir, 'n_pts_tower_no_targets_editats.csv')
+    with open(csv_path, 'w', newline='') as csvfile:
+        csv_writer = csv.writer(csvfile)
+        # csv_writer.writerow(["Number of Points Predicted as Tower with No Towers in Targets"])
+        csv_writer.writerows([[n] for n in n_pts_tower])
 
-    # model
-    model = PointNet2(num_classes=n_classes).to(DEVICE)
-    model = model.apply(weights_init)
-    model = model.apply(inplace_relu)
-
-    model.load_state_dict(checkpoint['model'])
-    weights = checkpoint['weights']
-    batch_size = checkpoint['batch_size']
-    learning_rate = checkpoint['lr']
-    number_of_points = checkpoint['number_of_points']
-    epochs = checkpoint['epoch']
-    logging.info('---------- Checkpoint loaded ----------')
-
-    model_name = model_checkpoint.split('/')[-1].split('.')[0].split(':')[0]
-    logging.info(f'Model name: {model_name} ')
-    logging.info(f"Weights: {weights.cpu().numpy()}")
-    logging.info(f"Batch size: {batch_size}")
-    logging.info(f"Learning rate: {learning_rate}")
-    logging.info(f"Number of points: {number_of_points}")
-    logging.info(f'Model trained for {epochs} epochs')
-
-    table = PrettyTable(["Modules", "Parameters"])
-    total_params = 0
-    for name_param, parameter in model.named_parameters():
-        # if not parameter.requires_grad: continue
-        # parameter.requires_grad = False # Freeze all layers
-        params = parameter.numel()
-        table.add_row([name_param, params])
-        total_params += params
-    # print(table)
-    logging.info(f"Total Trainable Params: {total_params}")
-
-    return model
+    if plot:
+        plt.figure(figsize=(10, 6))
+        plt.hist(n_pts_tower, bins=200, color='blue', alpha=0.7, log=True)
+        plt.xlim(0, 400)
+        plt.title('Histogram of Points Predicted as Tower with No Towers in Targets')
+        plt.xlabel('Number of Points Predicted as Tower')
+        plt.ylabel('Frequency')
+        plt.grid(True)
+        plt.savefig(os.path.join(output_dir, 'predicted_tower_no_target_histogram.png'))
+        plt.close()
 
 
 def test(output_dir,
@@ -85,19 +76,16 @@ def test(output_dir,
                                        n_points=n_points,
                                        files=list_files,
                                        return_coord=False,
-                                       use_z=True,
                                        keep_labels=True,
-                                       is_prod=True,
-                                       check_files=False,
-                                       tile_ids=True,
-                                       remove_classes=[6, 76, 77, 135, 12], #TODO ADD CLASSES TO REMOVE
-                                       max_id = MAX_ID)
+                                       remove_classes=[], #TODO ADD CLASSES TO REMOVE
+                                       )
     # Datalaoders
     test_dataloader = torch.utils.data.DataLoader(test_dataset,
                                                   batch_size=1,
                                                   shuffle=False,
                                                   num_workers=number_of_workers,
-                                                  drop_last=False)
+                                                  drop_last=False,
+                                                  pin_memory=True)
 
     preds_tile = torch.zeros((MAX_ID, N_CLASSES), dtype=torch.int64)
     labels_tile = np.zeros((MAX_ID, N_CLASSES), dtype=np.int64)
@@ -105,7 +93,7 @@ def test(output_dir,
     with torch.no_grad():
         for i, data in enumerate(progressbar(test_dataloader, )):
 
-            pointcloud, targets, file_name, ids, n_o_points = data  # [batch, n_samp, n_sampled_p, dims
+            pointcloud, targets, file_name, ids, n_o_points, _ = data  # [batch, n_samp, n_sampled_p, dims
             ids = ids.squeeze(0).cpu().to(torch.int64)
             ids_ini = ids.clone()
 
@@ -191,31 +179,11 @@ def test(output_dir,
                 preds_tile.scatter_add_(0, ids.unsqueeze(1).expand(-1, N_CLASSES), preds_1hot)
                 # ---------------------------------------------------------------
 
-                # # debug and plot
-                # if plot_objects and (1 in set(targets.numpy()) or 3 in set(targets.numpy())):
-                #     preds_all = preds.cpu().numpy()
-                    
-                #     if 1 in set(preds_all):
-                #         obj_class=1
-                #     else:
-                #         obj_class=2
-                #     pc_np=pc.cpu().numpy()
-                #     plot_two_pointclouds_z(pc_np,
-                #                             pc_np,
-                #                             labels=pc_np[:,-1],
-                #                             labels_2=preds_all,
-                #                             name=file_name ,
-                #                             path_plot=os.path.join(output_dir, 'plots/preds'),
-                #                             point_size=2,
-                #                             target_class=obj_class,
-                #                             label_names=['Ground', 'Tower', 'Power lines', 'Surrounding', 'Wind turbine'])
-
                 if knn_smpl:
                     break
 
                 elif v == 0:
                     # add labels to labels_tile
-                    # ix_labels = torch.tensor([id_to_index_map[id_val] for id_val in ids_ini.numpy()], dtype=torch.int64)
                     labels_tile[ids_ini] = targets_1hot
 
                     # Check if there are only 8k points
@@ -238,8 +206,7 @@ def test(output_dir,
                     v = 1
 
             # ---------------------------------- end voting loop --------------------------------------------------------
-
-            n_o_points_int = int(n_o_points.item()) if isinstance(n_o_points, torch.Tensor) else int(n_o_points)
+            n_o_points_int = int(n_o_points.item())
             targets = targets.cpu().numpy()[:n_o_points_int]
 
             # Evaluate using voted predictions on unique ids to keep targets/preds aligned.
@@ -260,20 +227,6 @@ def test(output_dir,
             # Set IoU to -1 if NaN
             iou_tower = -1 if np.isnan(iou_tower) else iou_tower
             iou_lines = -1 if np.isnan(iou_lines) else iou_lines
-
-            # If IoU for either class is below 50, plot the point cloud
-            # if  plot_errors and (num_predicted_tower > 20 or 0 < iou_tower < 0.5): 
-            #     pc_np = pc.cpu().numpy()
-            #     preds_all = preds
-            #     plot_two_pointclouds_z(pc_np[:n_o_points],
-            #                            pc_np[:n_o_points],
-            #                            labels=pc_np[:, -1][:n_o_points],
-            #                            labels_2=preds_all[:n_o_points],
-            #                            name=f"{file_name}_iouTower{round(iou_tower)}_iouLine{round(iou_lines)}",
-            #                            path_plot=os.path.join(output_dir, 'plots/errors'),
-            #                            point_size=2,
-            #                            target_class=1,  # Adjust target class if needed
-            #                            label_names=['Ground', 'Tower', 'Power lines', 'Surrounding', 'Wind turbine'])
 
             del preds, pc
             torch.cuda.empty_cache()
@@ -302,126 +255,188 @@ def test(output_dir,
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output_dir', type=str,
-                        default='/home/m.caros/work/3DSemanticSegmentation/src/results/test_metrics',
+                        default='src/results/towers/test_metrics',
                         help='output directory')
     parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
-    parser.add_argument('--n_points', type=int, default=8000, help='number of points per point cloud')
+    parser.add_argument('--n_points', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--model_checkpoint', type=str,
-                        # default='src/checkpoints/seg_03-24noRoof_30.pth',
-                        # default='src/checkpoints/seg_03-27all_noRoof_213.pth',
-                        default='src/checkpoints/prod/seg_03-05_z_48.pth',
+                        # default='src/checkpoints/best_towers/0715-1353_tow_e186_iou77.2.pth',
+                        default='src/checkpoints/best_towers/0716-0955_tow_e297_iou76.7.pth', # BEST MODEL
                         help='models checkpoint path')
-    parser.add_argument('--in_path', type=str,
-                        default=
-                        ['/dades/LIDAR/towers_detection/B23_80x80_s40_p8k_id_f32']
-                        )
+    parser.add_argument('--paths_list_files', type=str,
+                        default='train_test_files/Lv3Train_towers_80x80_augm6')
+    
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
+    parser.add_argument('--plot', action='store_true', help='Set this flag to generate histogram plot of errors')
 
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                         level=logging.DEBUG,
                         datefmt='%Y-%m-%d %H:%M:%S')
     
+    start_time = time.time()
+    
     DEVICE = args.device
     logging.info(f'DEVICE: {DEVICE}')
     logging.info(f"VOTES: {VOTES}")
 
+    # Read data files
+    path_list_files = args.paths_list_files
+    path_list_files_abs = resolve_project_path(path_list_files, PROJECT_ROOT)
+
+    if not os.path.isdir(path_list_files_abs):
+        raise FileNotFoundError(
+            f"Directory not found: {path_list_files_abs}. "
+            f"Original argument: {path_list_files}. cwd: {os.getcwd()}"
+        )
+    test_files_path = os.path.join(path_list_files_abs, 'test_all_files.txt')
+    
+    with open(test_files_path, 'r') as f:
+        test_files = f.read().splitlines()
+
+    DATASET = str(args.n_points)+'_V'+str(VOTES) + 'all_test'
+    logging.info(f'DATASET: {DATASET}')
+
     # load model
-    model = load_model(args.model_checkpoint, N_CLASSES)
-    MODEL_NAME = args.model_checkpoint.split('/')[-1].split(':')[0]
+    model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
+    model, MODEL_NAME = load_model(model_checkpoint_abs, N_CLASSES, n_feat=N_FEATURES_TOWERS, device=DEVICE, return_name=True)
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
+    
+    output_dir_abs = args.output_dir
 
     # store in csv file
-    with open(os.path.join(args.output_dir, 'IoU-results-prod-ixID-%s.csv' % MODEL_NAME), 'a') as fid: #w+
+    with open(os.path.join(output_dir_abs, 'IoU-results-prod-ixID-%s_%s.csv' % (MODEL_NAME, DATASET)), 'a') as fid: #w+
         writer = csv.writer(fid)
         # Write the header for the CSV file
-        writer.writerow(["Tile", "Ground IoU", "Tower IoU", "Lines IoU", "Surrounding IoU", "Wind Turbine IoU", "Mean IoU"])
+        writer.writerow(["Tile", "Ground IoU", "Tower IoU", "Lines IoU", "Wind Turbine IoU", "Surrounding IoU", "Mean IoU"])
     
-        for in_path in args.in_path:
-            test_files = glob.glob(in_path + '/*.pt')
+        in_path = '/dades/LIDAR/towers_detection/TRAIN_*'
 
-            start_time = time.time()
-            DATASET = in_path.split('/')[-1]
-            logging.info(f'DATASET: {DATASET}')
+        # list of tiles
+        tiles = list(set([path_f.split('_')[-2].split('.')[0] for path_f in test_files]))
+        logging.info(f"Number of tiles: {len(tiles)}")
+        tiles.sort()
 
-            # list of tiles
-            tiles = list(set([path_f.split('_')[-2].split('.')[0] for path_f in test_files]))
-            logging.info(f"Number of tiles: {len(tiles)}")
-            tiles.sort()
+        experiment = f'{MODEL_NAME}_{DATASET}'
+        print(f"Model name: {experiment}")
+        print(f"Tiles: {tiles}")
+        n_pts_tower=[]
 
-            # Initialize empty arrays here if IoU needs to be computed for the whole dataset. Result is more rigorous
-            # preds_arr = np.empty(0, dtype=int)
-            # targets_arr = np.empty(0, dtype=int)
+        # Global accumulators for dataset-level metrics (confusion matrix, overall IoU)
+        targets_global = np.empty(0, dtype=int)
+        preds_global = np.empty(0, dtype=int)
 
-            dataset = f'knn_{VOTES}V_' + str(N_SAMPLES) + 's_8k' + MODEL_NAME + '_' + DATASET
-            print(f"Dataset config: {dataset}")
-            print(tiles)
+        for tile in tiles:
+            print(f'--------- TILE: {tile} --------- ')  
 
-            n_pts_tower=[]
+            test_files = glob.glob(os.path.join(in_path, '*' + tile + '*.pt'))
 
-            for tile in tiles:
-                print(f'--------- TILE: {tile} --------- ')  # Example: tile='300546' 282553
+            # Get predictions and targets for the tile
+            targets_arr, preds_arr, n_data, n_pts_tower = test(args.output_dir,
+                                                               args.n_workers,
+                                                               model,
+                                                               test_files,
+                                                               args.n_points,
+                                                               n_pts_tower=n_pts_tower)
+            if len(n_data)== 0:
+                continue
+            # Append this tile's predictions to global accumulators
+            if targets_arr.size:
+                targets_global = np.concatenate([targets_global, targets_arr])
+                preds_global = np.concatenate([preds_global, preds_arr])
 
-                test_files = glob.glob(os.path.join(in_path, '*' + tile + '*.pt'))
-
-                # Initialize empty arrays to avoid filling RAM, IoU computed for each tile.
-                # preds_arr = np.empty(0, dtype=int)
-                # targets_arr = np.empty(0, dtype=int)
-
-                # Get predictions and targets for the tile
-                targets_arr, preds_arr, n_data, n_pts_tower, _ = test(args.output_dir,
-                                                                    args.n_workers,
-                                                                    model,
-                                                                    test_files,
-                                                                    args.n_points,
-                                                                    plot_objects=False,
-                                                                    plot_errors=False,
-                                                                    n_pts_tower=n_pts_tower
-                                                                    )
+            # Debug: log per-tile class distribution to help diagnose NaNs and sparse classes
+            try:
+                unique_t, counts_t = np.unique(targets_arr, return_counts=True)
+                unique_p, counts_p = np.unique(preds_arr, return_counts=True)
+                logging.info(f"Tile {tile} targets count: {dict(zip(unique_t.tolist(), counts_t.tolist()))}")
+                logging.info(f"Tile {tile} preds   count: {dict(zip(unique_p.tolist(), counts_p.tolist()))}")
                 
-                if len(n_data)== 0:
-                    continue
+            except Exception as e:
+                logging.warning(f"Could not compute per-tile distribution for {tile}: {e}")
             
-                # compute IoUs
-                iou = {
-                    'ground': get_iou_np(targets_arr, preds_arr, 0),
-                    'tower': get_iou_np(targets_arr, preds_arr, 1),
-                    'lines': get_iou_np(targets_arr, preds_arr, 2),
-                    'surr': get_iou_np(targets_arr, preds_arr, 3),
-                    'wind_turbine': get_iou_np(targets_arr, preds_arr, 4),
-                }
+            # compute IoUs
+            iou = {
+                'ground': get_iou_np(targets_arr, preds_arr, 0),
+                'tower': get_iou_np(targets_arr, preds_arr, 1),
+                'lines': get_iou_np(targets_arr, preds_arr, 2),
+                'wind_turbine': get_iou_np(targets_arr, preds_arr, 3),
+                'surr': get_iou_np(targets_arr, preds_arr, 4),
+            }
 
-                # Compute the mean IoU for the relevant classes (ignoring NaNs)
-                iou_arr = [iou['tower'], iou['surr'], iou['wind_turbine'], iou['lines']]  # Can adjust classes included
-                mean_iou = np.nanmean(iou_arr)
-                # Write the IoU results for this tile into the CSV
-                writer.writerow([tile, iou['ground'], iou['tower'], iou['lines'], iou['surr'], iou['wind_turbine'], mean_iou])
+            # Compute the mean IoU for the relevant classes (ignoring NaNs)
+            iou_arr = [iou['tower'], iou['surr'], iou['wind_turbine'], iou['lines']]  # Can adjust classes included
+            mean_iou = np.nanmean(iou_arr)
+            logging.info(f"Tile {tile} IoUs: {iou}, Mean IoU: {mean_iou}")
 
-        # At the end of the script, plot a histogram of points predicted as "tower" with no towers in targets
-        # if n_pts_tower:
-        #     # Save n_pts_tower to a CSV file
-        #     with open(os.path.join(args.output_dir, 'n_pts_tower_no_targets_editats.csv'), 'w', newline='') as csvfile:
-        #         csv_writer = csv.writer(csvfile)
-        #         # csv_writer.writerow(["Number of Points Predicted as Tower with No Towers in Targets"])
-        #         csv_writer.writerows([[n] for n in n_pts_tower])
+            # Write the IoU results for this tile into the CSV
+            writer.writerow([tile, iou['ground'], iou['tower'], iou['lines'], iou['wind_turbine'], iou['surr'], mean_iou])
 
-        #     plt.figure(figsize=(10, 6))
-        #     plt.hist(n_pts_tower, bins=200, color='blue', alpha=0.7, log=True)
-        #     plt.xlim(0, 400)
-        #     plt.title('Histogram of Points Predicted as Tower with No Towers in Targets')
-        #     plt.xlabel('Number of Points Predicted as Tower')
-        #     plt.ylabel('Frequency')
-        #     plt.grid(True)
-        #     plt.savefig(os.path.join(args.output_dir, 'predicted_tower_no_target_histogram.png'))
-        #     plt.close()
+        # confusion matrix computed on the whole dataset (all tiles)
+        if targets_global.size:
+            try:
+                logging.info(f"Global targets size: {targets_global.size}")
+                logging.info(f"Global preds size: {preds_global.size}")
+                logging.info(f"Global targets bincount: {np.bincount(targets_global, minlength=N_CLASSES)}")
+                logging.info(f"Global preds   bincount: {np.bincount(preds_global, minlength=N_CLASSES)}")
+            except Exception as e:
+                logging.warning(f"Error computing global bincounts: {e}")
 
-        # # confusion matrix
-        # cm = confusion_matrix(targets_arr, preds_arr)
-        # print(f'confusion matrix: \n{cm}\n')
-        # with open(os.path.join(args.output_dir, 'confusion_matrix_' + dataset + '.txt'), 'w') as filehandle:
-        #     json.dump(cm.tolist(), filehandle)
+            cm = confusion_matrix(targets_global, preds_global)
+            print(f'confusion matrix: \n{cm}\n')
+            with open(os.path.join(args.output_dir, 'confusion_matrix_' + experiment + '.txt'), 'w') as filehandle:
+                json.dump(cm.tolist(), filehandle)
+
+            # ----- Calculate Precision, Recall, and F-score per class from confusion matrix -----------
+            csv_metrics_path = os.path.join(args.output_dir, f'Fscore_metrics_{experiment}.csv')
+            with open(csv_metrics_path, 'w', newline='') as metrics_file:
+                metrics_writer = csv.writer(metrics_file)
+                metrics_writer.writerow(['Class_ID', 'Precision', 'Recall', 'F1_Score'])
+
+                non_ground_precisions = []
+                non_ground_recalls = []
+                non_ground_f1s = []
+
+                for i in range(N_CLASSES):
+                    tp = cm[i, i]
+                    fp = cm[:, i].sum() - tp
+                    fn = cm[i, :].sum() - tp
+                    
+                    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+                    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+                    f1 = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0.0
+                    
+                    metrics_writer.writerow([i, precision, recall, f1])
+                    logging.info(f"Class {i} -> Precision: {precision:.4f}, Recall: {recall:.4f}, F1: {f1:.4f}")
+
+                    # Accumulate metrics for all classes except Ground (assuming Ground is index 0)
+                    if i > 0:
+                        non_ground_precisions.append(precision)
+                        non_ground_recalls.append(recall)
+                        non_ground_f1s.append(f1)
+
+                # Calculate and append the average row
+                if non_ground_precisions:
+                    avg_precision = sum(non_ground_precisions) / len(non_ground_precisions)
+                    avg_recall = sum(non_ground_recalls) / len(non_ground_recalls)
+                    avg_f1 = sum(non_ground_f1s) / len(non_ground_f1s)
+                    
+                    metrics_writer.writerow([]) # Empty row for readability
+                    metrics_writer.writerow(['Average (w/o Ground)', avg_precision, avg_recall, avg_f1])
+                    logging.info(f"Average (w/o Ground) -> Precision: {avg_precision:.4f}, Recall: {avg_recall:.4f}, F1: {avg_f1:.4f}")
+            # ------------------------------------------------------------------------------------------
+
+            global_prec, global_rec = precision_recall_for_class(targets_global, preds_global, 1)
+            global_prec = global_prec * 100 if not np.isnan(global_prec) else global_prec
+            global_rec = global_rec * 100 if not np.isnan(global_rec) else global_rec
+            logging.info(f"Global towers precision: {global_prec}, recall: {global_rec}")
+        else:
+            logging.warning('No predictions collected; confusion matrix not written.')
 
         time_min = round((time.time() - start_time) / 60, 3)
-        print("--- TOTAL TIME: %s min ---" % str(time_min))
+        logging.info("--- TOTAL TIME: %s min ---" % str(time_min))
+
+        # At the end of the script, plot a histogram of points predicted as "tower" with no towers in targets
+        plot_tower_histogram(n_pts_tower, args.output_dir, plot=args.plot)

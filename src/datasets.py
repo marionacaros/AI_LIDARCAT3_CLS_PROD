@@ -640,7 +640,7 @@ class CAT3SamplingDataset(CAT3Dataset):
                  fixed_num_points=True,
                  return_coord=False,
                  keep_labels=False,
-                 filtered_paths_file='train_test_files/infer_towers_EbreSelec_filtered_files.txt',
+                 filtered_paths_file=None,
                  remove_classes=[],
                  sample_below2m=False,
                  max_id=100_000_000,
