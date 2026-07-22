@@ -107,7 +107,7 @@ def test(output_dir,
 
             preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_TOWER)
             # Remove vehicle predictions that are above a certain height threshold when it is not a bridge
-            preds = rm_vehicles_above_threshold(preds, pc, threshold=4., max_hag=50.)  # Adjust threshold as needed based on validation results
+            preds = rm_vehicles_above_threshold(preds, pc, threshold=5., max_hag=50.)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------
 
             point_ids_all.append(point_ids)
@@ -175,7 +175,7 @@ if __name__ == '__main__':
                         # default='src/checkpoints/0607-0940znorm_e230.pth')
                         # default='src/checkpoints/vehicles/0702-1439all_e277.pth')
                         # default='src/checkpoints/vehicles/0702-1425znorm_e272.pth')
-                        default='src/checkpoints/vehicles/0702-1439all.pth')
+                        default='src/checkpoints/vehicles/best/0702-1439all.pth')
     parser.add_argument('--paths_list_files', type=str,
                         # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2') # uncomment for torregrossa
                         default='train_test_files/vehicles_editats_25x25s5_urbanBuffer30m_espolla') # uncomment for espolla
@@ -207,7 +207,7 @@ if __name__ == '__main__':
         test_files = f.read().splitlines()
         # /dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m/pc_TER-VEHICLES_438656_ICGC_w3737.pt
     
-    DATASET = str(args.n_points)
+    DATASET = str(args.n_points) + '5m'
     logging.info(f'DATASET: {DATASET}')
 
     # load model

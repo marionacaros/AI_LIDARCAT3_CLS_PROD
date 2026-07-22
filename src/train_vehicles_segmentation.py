@@ -47,8 +47,8 @@ def train(
 
     # Tensorboard location and model name
     now = datetime.datetime.now()
-    location = 'src/runs/vehicles/'
-    NAME = now.strftime("%m%d-%H%M") +'all'
+    # location = 'src/runs/vehicles/'
+    NAME = now.strftime("%m%d-%H%M")
     writer_train = None
     writer_val = None
     # writer_train = SummaryWriter(location + NAME + '_train')
@@ -116,7 +116,10 @@ def train(
     print(f'len val files: {len(val_files)}')
     print(f'len test files: {len(test_files)}')
 
-    train_files = train_files + val_files + test_files # combine train and val files for training
+    # train with all available data
+    # train_files = train_files + val_files + test_files # combine train and val files for training
+
+    train_files = train_files + val_files 
     print(f'len train files: {len(train_files)}')
 
     # Initialize datasets
@@ -132,7 +135,7 @@ def train(
     val_dataset = vehiclesDataset(
                                 task='segmentation',
                                 number_of_points=n_sampled,
-                                files=val_files,
+                                files=test_files,
                                 fixed_num_points=True,
                                 use_z=True,
                                 remove_classes=[135.],
@@ -394,7 +397,7 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
 
     metrics['loss'] =  ce_loss(logits, targets) #+ aux_loss
     
-    # plot predictions in Tensorboard (convert to CPU only when plotting)
+    # plot predictions 
     if epoch % 25 == 0 and epoch > 150 and random.random() < 0.1:
         targets_plot = targets.view(batch_size, n_sampled)[0].cpu()
         preds_plot = preds.view(batch_size, n_sampled)[0].cpu()
@@ -428,7 +431,7 @@ if __name__ == '__main__':
                         default='train_test_files/vehicles_editats_25x25s5_urbanBuffer30m_espolla')
     parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
     parser.add_argument('--batch_size', type=int, default=80, help='batch size')
-    parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
+    parser.add_argument('--epochs', type=int, default=400, help='number of epochs')
     parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
     parser.add_argument('--number_of_workers', type=int, default=4, help='number of workers for the dataloader')
     parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path')
