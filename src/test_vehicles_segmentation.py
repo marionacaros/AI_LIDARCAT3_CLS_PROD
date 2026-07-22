@@ -5,6 +5,7 @@ import time
 import torch
 import logging
 import sys
+from tqdm import tqdm
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
@@ -82,7 +83,7 @@ def test(output_dir,
         n_pts_obj = []
 
     with torch.no_grad():
-        for i, data in enumerate(progressbar(test_dataloader, )):
+        for i, data in enumerate(tqdm(test_dataloader, )):
 
             pointcloud, targets, file_name, ids, _ = data  # [batch, 4096, 8], [batch, 4096], [batch], [batch, 4096]
             point_ids = ids.cpu().to(torch.int64).view(-1).numpy()
@@ -162,18 +163,22 @@ def test(output_dir,
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output_dir', type=str, default='src/results/test_metrics',help='output directory')
+    parser.add_argument('--output_dir', type=str, default='src/results/test_metrics/vehicles',help='output directory')
     parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
     parser.add_argument('--n_points', type=int, default=4096, help='number of points per point cloud')
-    parser.add_argument('--batch_size', type=int, default=128, help='batch size for testing')
+    parser.add_argument('--batch_size', type=int, default=64, help='batch size for testing')
     parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path',
                         # default='src/checkpoints/0526-1134feat4.pth')
                         # default='src/checkpoints/0526-1126feat7.pth')
                         # default='src/checkpoints/0601-1220bridge.pth')
                         # default='src/checkpoints/0607-0940znorm_bestVal_loss_e200.pth')
-                        default='src/checkpoints/0607-0940znorm_e230.pth')
+                        # default='src/checkpoints/0607-0940znorm_e230.pth')
+                        # default='src/checkpoints/vehicles/0702-1439all_e277.pth')
+                        # default='src/checkpoints/vehicles/0702-1425znorm_e272.pth')
+                        default='src/checkpoints/vehicles/0702-1439all.pth')
     parser.add_argument('--paths_list_files', type=str,
-                        default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
+                        # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2') # uncomment for torregrossa
+                        default='train_test_files/vehicles_editats_25x25s5_urbanBuffer30m_espolla') # uncomment for espolla
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
     parser.add_argument('--plot', action='store_true', help='Whether to plot objects in TensorBoard')
 
@@ -186,7 +191,6 @@ if __name__ == '__main__':
     
     DEVICE = args.device
     logging.info(f'DEVICE: {DEVICE}')
-    logging.info(f"VOTES: {VOTES}")
 
     # Read data files
     path_list_files = args.paths_list_files
@@ -203,26 +207,28 @@ if __name__ == '__main__':
         test_files = f.read().splitlines()
         # /dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m/pc_TER-VEHICLES_438656_ICGC_w3737.pt
     
-    DATASET = 'VEHICLES'
+    DATASET = str(args.n_points)
     logging.info(f'DATASET: {DATASET}')
 
     # load model
     model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
-    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=N_FEATURES, device=DEVICE)
-    MODEL_NAME = os.path.basename(model_checkpoint_abs).split(':')[0].split('.')[0]
+    model, MODEL_NAME = load_model(model_checkpoint_abs, N_CLASSES, n_feat=N_FEATURES, device=DEVICE, return_name=True)
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
 
     output_dir_abs = args.output_dir
     # store in csv file 'a' for appending results of different datasets, w+ to create if not exists
-    with open(os.path.join(output_dir_abs, 'IoU-results-vehicles-%s.csv' % MODEL_NAME), 'a') as fid: 
+    with open(os.path.join(output_dir_abs, 'metrics-vehicles-%s_%s.csv' % (MODEL_NAME, DATASET)), 'a') as fid: #w+
         writer = csv.writer(fid)
         # Write the header for the CSV file
         writer.writerow(["Tile", "Terreny IoU", "Vehicles IoU", "Edificis_damunt IoU", "Façanes IoU", "Altres IoU", "Mean IoU",
                  "Vehicles Precision", "Vehicles Recall"])
     
-        in_path = test_files[0].split('pc_')[0]  # Get the directory path from the first file
+        # Get the directory path from the first file
+        in_path = os.path.dirname(test_files[0])  # Get the directory path from
+
+        # in_path = test_files[0].split('pc_')[0]  # Get the directory path from the first file
 
         # list of tiles
         tiles = list(set([path_f.split('_')[-3].split('.')[0] for path_f in test_files]))
