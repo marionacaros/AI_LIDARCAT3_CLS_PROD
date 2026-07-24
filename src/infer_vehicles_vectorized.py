@@ -5,6 +5,7 @@ import numpy as np
 import torch
 import sys
 import logging
+from tqdm import tqdm 
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
@@ -63,7 +64,7 @@ def infer(
     xyz_all = []
 
     with torch.no_grad():  # Globally disable gradient computation
-        for i, data in enumerate(progressbar(test_dataloader)):
+        for i, data in enumerate(tqdm(test_dataloader)):
             
             pointcloud, labels_ini, file_name, ids, xyz = data
             
@@ -164,16 +165,21 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--output_dir', type=str,
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE/infer_modelv2_thresh5m_LASv14',
+                        # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE/infer_modelv2_thresh5m_LASv14',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec/vehicles',
                         help='output directory')
     parser.add_argument('--n_workers', type=int, default=0, help='number of workers for the dataloader')
     parser.add_argument('--n_sampled_p', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--model_checkpoint', type=str, help='model checkpoint path',
                         # default='src/checkpoints/0526-1134feat4.pth',
-                        default='src/checkpoints/best/0607-0940znorm_e230.pth')
+                        # default='src/checkpoints/best/0607-0940znorm_e230.pth')
+                        default='src/checkpoints/vehicles/best/0702-1439all.pth')
+    parser.add_argument('--input_path', type=str,
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64')
     parser.add_argument('--paths_list_files', type=str,
                         # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
-                        default='train_test_files/infer_vehicles_25x25_urbanBuffer30m')
+                        # default='train_test_files/infer_vehicles_25x25_urbanBuffer30m')
+                        default=None)
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
     parser.add_argument('--batch_size', type=int, default=32, help='batch size for testing')
     parser.add_argument('--HAG_threshold', type=int, default=5, help='threshold for HAG filtering of vehicles')
@@ -188,14 +194,20 @@ if __name__ == '__main__':
 
     # Read data files
     path_list_files = args.paths_list_files
-    path_list_files_abs = resolve_project_path(path_list_files, PROJECT_ROOT)
 
-    test_files_path = os.path.join(path_list_files_abs, 'test_files.txt')
-    
-    with open(test_files_path, 'r') as f:
-        test_files = f.read().splitlines()
-        # /dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m/pc_TERLIDAR-VEHICLES_filtratUrbaBuffer30m_438652_ICGC_w804.pt
-        # /dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m/pc_INFERENCIA-VEHICLES_filtratUrbaBuffer30m_L3v1ETOHca423577_w1856.pt
+    if path_list_files is None:
+        # get files with glob from input_path
+        test_files = glob.glob(os.path.join(args.input_path, '*.pt'))
+
+    else:
+        path_list_files_abs = resolve_project_path(path_list_files, PROJECT_ROOT)
+
+        test_files_path = os.path.join(path_list_files_abs, 'test_files.txt')
+        
+        with open(test_files_path, 'r') as f:
+            test_files = f.read().splitlines()
+            # /dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m/pc_TERLIDAR-VEHICLES_filtratUrbaBuffer30m_438652_ICGC_w804.pt
+            # /dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m/pc_INFERENCIA-VEHICLES_filtratUrbaBuffer30m_L3v1ETOHca423577_w1856.pt
     
     DATASET = 'VEHICLES'
     logging.info(f'DATASET: {DATASET}')
@@ -213,7 +225,7 @@ if __name__ == '__main__':
     in_path = test_files[0].split('pc_')[0]  # Get the directory path from the first file
 
     # list of tiles
-    tiles = list(set([path_f.split('/')[-1].split('_')[3] for path_f in test_files]))
+    tiles = list(set([path_f.split('/')[-1].split('_')[-2] for path_f in test_files]))
     logging.info(f"Number of tiles: {len(tiles)}")
     tiles.sort()
 
