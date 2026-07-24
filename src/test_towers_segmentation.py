@@ -77,7 +77,8 @@ def test(output_dir,
                                        files=list_files,
                                        return_coord=False,
                                        keep_labels=True,
-                                       remove_classes=[], #TODO ADD CLASSES TO REMOVE
+                                       remove_classes=[6, 76, 77], #TODO ADD CLASSES TO REMOVE
+                                       filtered_paths_file='train_test_files/infer_towers_EbreSelec_filtered_files.txt',
                                        )
     # Datalaoders
     test_dataloader = torch.utils.data.DataLoader(test_dataset,
@@ -294,7 +295,7 @@ if __name__ == '__main__':
     with open(test_files_path, 'r') as f:
         test_files = f.read().splitlines()
 
-    DATASET = str(args.n_points)+'_V'+str(VOTES) + 'all_test'
+    DATASET = str(args.n_points)+'_V'+str(VOTES) + 'all_filteredEdif'
     logging.info(f'DATASET: {DATASET}')
 
     # load model
