@@ -206,7 +206,7 @@ def train(
 
     best_vloss = 1_000_000.
     epochs_since_improvement = 0
-    best_iou_tower = 0.0
+    best_iou = 0.0
 
     for epoch in tqdm(range(epochs)):
         epoch_train_loss = []
@@ -303,13 +303,14 @@ def train(
         else:
             epochs_since_improvement += 1
 
-            if epoch > 10:
-
-                name = NAME + '_e' + str(epoch) + '_iou' + str(np.mean(iou['tower_val'])*100)[:4]
-                save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, None,
-                                batch_size, learning_rate, n_points, weights=c_weights, 
-                                color_dropout=COLOR_DROPOUT)
-                logging.info(f"Model saved at epoch {epoch} - Val loss: {mean_epoch_val_loss:.4f} - Val IoU tower: {np.mean(iou['tower_val']):.4f}")
+        # save checkpoint when val IoU tower is larger
+        if epoch > 0 and iou['tower_val'][-1] > best_iou:
+            name = NAME + '_bestIouVal'
+            save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, metrics['accuracy'],
+                            batch_size, learning_rate, n_points, weights=c_weights, 
+                            color_dropout=COLOR_DROPOUT)
+            best_iou = iou['tower_val'][-1]
+            print(f'model {name} saved at epoch {epoch} with val IoU tower: {best_iou:.4f}')
 
         # Tensorboard
         # writer_train.add_scalar('loss', np.nanmean(epoch_train_loss), epoch)
@@ -417,7 +418,7 @@ if __name__ == '__main__':
     parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
     parser.add_argument('--n_workers', type=int, default=8, help='number of workers for the dataloader')
     parser.add_argument('--model_checkpoint', type=str,
-                        # default='src/checkpoints/0630-1401_tow_e136.pth')
+                        # default='src/checkpoints/0630-1401_tow_e136.pth'
     )
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
 

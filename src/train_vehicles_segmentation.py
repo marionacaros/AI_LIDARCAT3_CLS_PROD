@@ -293,7 +293,7 @@ def train(
         
         # save checkpoint when val IoU vehicle is larger
         if epoch > 150 and iou['Vehicles_val'][-1] > best_iou_vehicle:
-            name = NAME + '_e' + str(epoch)
+            name = NAME + '_bestIouVal'
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, metrics['accuracy'],
                             batch_size, learning_rate, n_sampled, weights=c_weights, 
                             color_dropout=COLOR_DROPOUT)
