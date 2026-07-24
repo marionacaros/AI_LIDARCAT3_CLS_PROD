@@ -294,7 +294,7 @@ def train(
             name = NAME
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, None,
                             batch_size, learning_rate, n_points, weights=c_weights, 
-                            color_dropout=COLOR_DROPOUT)
+                            color_dropout=COLOR_DROPOUT, checkpoint_dir='src/checkpoints/all_towers')
             logging.info(f"Model saved at epoch {epoch} - Val loss: {mean_epoch_val_loss:.4f} - Val IoU tower: {np.mean(iou['tower_val']):.4f}")
 
             epochs_since_improvement = 0
@@ -308,7 +308,7 @@ def train(
             name = NAME + '_bestIouVal'
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, metrics['accuracy'],
                             batch_size, learning_rate, n_points, weights=c_weights, 
-                            color_dropout=COLOR_DROPOUT)
+                            color_dropout=COLOR_DROPOUT, checkpoint_dir='src/checkpoints/all_towers')
             best_iou = iou['tower_val'][-1]
             print(f'model {name} saved at epoch {epoch} with val IoU tower: {best_iou:.4f}')
 

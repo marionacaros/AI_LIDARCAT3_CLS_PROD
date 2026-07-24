@@ -282,7 +282,7 @@ def train(
             name = NAME
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, metrics['accuracy'],
                             batch_size, learning_rate, n_sampled, weights=c_weights, 
-                            color_dropout=COLOR_DROPOUT)
+                            color_dropout=COLOR_DROPOUT, checkpoint_dir='src/checkpoints/all_vehicles')
             print(f'model {name} saved at epoch {epoch}')
             epochs_since_improvement = 0
             best_vloss = np.mean(epoch_val_loss)
@@ -296,7 +296,7 @@ def train(
             name = NAME + '_bestIouVal'
             save_checkpoint(name, epoch, epochs_since_improvement, pointnet, optimizer, metrics['accuracy'],
                             batch_size, learning_rate, n_sampled, weights=c_weights, 
-                            color_dropout=COLOR_DROPOUT)
+                            color_dropout=COLOR_DROPOUT, checkpoint_dir='src/checkpoints/all_vehicles')
             best_iou_vehicle = iou['Vehicles_val'][-1]
             print(f'model {name} saved at epoch {epoch} with val IoU vehicle: {best_iou_vehicle:.4f}')
 

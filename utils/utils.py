@@ -358,8 +358,10 @@ def save_checkpoint_without_classifier_layer(name, model, optimizer, batch_size,
 
 def save_checkpoint(name, epoch, epochs_since_improvement, model, optimizer, accuracy, batch_size,
                     learning_rate, n_points, weighing_method=None, weights=[], label_smoothing=None,
-                    color_dropout=None):
-    checkpoint_dir = os.path.join('src', 'checkpoints')
+                    color_dropout=None, checkpoint_dir=None):
+    
+    if checkpoint_dir is None:
+        checkpoint_dir = os.path.join('src', 'checkpoints')
     os.makedirs(checkpoint_dir, exist_ok=True)
 
     state = {
@@ -374,7 +376,7 @@ def save_checkpoint(name, epoch, epochs_since_improvement, model, optimizer, acc
         'weighing_method': weighing_method,
         'weights': weights,
         'label_smoothing': label_smoothing,
-        'color_dropour': color_dropout,
+        'color_dropout': color_dropout,
     }
     filename = name + '.pth'
     torch.save(state, os.path.join(checkpoint_dir, filename))
