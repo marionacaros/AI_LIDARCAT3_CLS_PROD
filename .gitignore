@@ -1,10 +1,11 @@
 wandb/
-src/checkpoints/
 src/runs/
 src/results/test_metrics/
-src/checkpoints/
+src/checkpoints/all_towers/
+src/checkpoints/all_vehicles/
 data_proc/exported_ply/
 data_proc/imgs_pc/
 notebooks/figures_notebooks/
 notebooks/ignore/
-src/results/test_metrics/towers/
+src/results/vehicles/plots/
+src/results/towers/plots/
