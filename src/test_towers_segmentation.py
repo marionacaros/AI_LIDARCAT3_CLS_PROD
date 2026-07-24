@@ -7,6 +7,7 @@ import logging
 import os
 import json
 import numpy as np
+from tqdm import tqdm
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
@@ -92,7 +93,7 @@ def test(output_dir,
     labels_tile = np.zeros((MAX_ID, N_CLASSES), dtype=np.int64)
 
     with torch.no_grad():
-        for i, data in enumerate(progressbar(test_dataloader, )):
+        for i, data in enumerate(tqdm(test_dataloader, )):
 
             pointcloud, targets, file_name, ids, n_o_points, _ = data  # [batch, n_samp, n_sampled_p, dims
             ids = ids.squeeze(0).cpu().to(torch.int64)
@@ -262,7 +263,8 @@ if __name__ == '__main__':
     parser.add_argument('--n_points', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--model_checkpoint', type=str,
                         # default='src/checkpoints/best_towers/0715-1353_tow_e186_iou77.2.pth',
-                        default='src/checkpoints/best_towers/0716-0955_tow_e297_iou76.7.pth', # BEST MODEL
+                        # default='src/checkpoints/best_towers/0716-0955_tow_e297_iou76.7.pth', # BEST MODEL
+                        default='src/checkpoints/tower_noEdif/0722-1206_towNoEdif_e44_iou78.5.pth',
                         help='models checkpoint path')
     parser.add_argument('--paths_list_files', type=str,
                         default='train_test_files/Lv3Train_towers_80x80_augm6')
@@ -295,7 +297,7 @@ if __name__ == '__main__':
     with open(test_files_path, 'r') as f:
         test_files = f.read().splitlines()
 
-    DATASET = str(args.n_points)+'_V'+str(VOTES) + 'all_filteredEdif'
+    DATASET = str(args.n_points)+'_V'+str(VOTES) + 'testNoEdif'
     logging.info(f'DATASET: {DATASET}')
 
     # load model
