@@ -1,5 +1,4 @@
 wandb/
-src/checkpoints/
 src/runs/
 src/results/test_metrics/
 src/checkpoints/all_towers/
