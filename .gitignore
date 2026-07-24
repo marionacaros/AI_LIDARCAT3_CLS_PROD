@@ -7,4 +7,5 @@ data_proc/exported_ply/
 data_proc/imgs_pc/
 notebooks/figures_notebooks/
 notebooks/ignore/
-src/results/test_metrics/towers/
+src/results/vehicles/plots/
+src/results/towers/plots/
