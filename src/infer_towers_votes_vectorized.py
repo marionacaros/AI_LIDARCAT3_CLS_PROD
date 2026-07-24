@@ -33,9 +33,9 @@ logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                     datefmt='%Y-%m-%d %H:%M:%S')
 
 N_CLASSES = 5
-VOTES = 3
+VOTES = 5
 N_SAMPLES = 32  # KNN samples
-MIN_PTS_STORE = 10
+MIN_PTS_STORE = 60
 MIN_PTS_TOWER = 50
 MIN_PTS_LINE = 10
 MIN_PTS_WINDTURBINE=500
@@ -348,11 +348,11 @@ def refine(xyz, preds, clase_objetivo=2, iteraciones=1, radio_asignacion=1.0):
 ####################################################### main #######################################################################################################3
 
 if __name__ == '__main__':
-    import cProfile
-    import pstats
+    # import cProfile
+    # import pstats
 
-    profiler = cProfile.Profile()
-    profiler.enable()
+    # profiler = cProfile.Profile()
+    # profiler.enable()
 
     start_time = time.time()
 
@@ -463,8 +463,8 @@ if __name__ == '__main__':
     print("--- TOTAL TIME: %s min ---" % str(time_min))
     logging.info(f"--- TOTAL TIME: {time_min} min ---")
 
-    profiler.disable()
-    stats = pstats.Stats(profiler)
-    stats.sort_stats('cumulative').print_stats(20)  # Print top 20 slowest functions
-    stats.dump_stats('log/profile_results.prof')
-    stats.dump_stats('log/profile_results.txt')
+    # profiler.disable()
+    # stats = pstats.Stats(profiler)
+    # stats.sort_stats('cumulative').print_stats(20)  # Print top 20 slowest functions
+    # stats.dump_stats('log/profile_results.prof')
+    # stats.dump_stats('log/profile_results.txt')

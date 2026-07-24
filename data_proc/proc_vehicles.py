@@ -91,10 +91,11 @@ def main():
     parser.add_argument('--out_path',  type=str,  help='output directory where processed files are stored',
                         # default='/dades/LIDAR/vehicle_detection/TRAIN-TERLIDAR-L3-VEHICLES_filtratUrbaBuffer30m',
                         # default='/dades/LIDAR/vehicle_detection/ROTONDES_PARQUINGS_VEHICLES',
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64',
+                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_allEbre_filtratUrbaB30m_f64',
                        )
     parser.add_argument('--file_list', type=str, help='optional text file with laz/las file names to process instead of scanning in_path',
-                        default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
+                        # default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
                         )
     parser.add_argument('--w_size', type=int, default=25, help='window size in meters')
     parser.add_argument('--stride', default=5, type=int, help='overlap window in meters')
