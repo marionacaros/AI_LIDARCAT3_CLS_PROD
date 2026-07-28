@@ -412,11 +412,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--paths_list_files', type=str,
                         default='train_test_files/NoEdif_train_towers_80x80_augm6')  
-    parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
     parser.add_argument('--batch_size', type=int, default=128, help='batch size')
-    parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
-    parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
     parser.add_argument('--n_workers', type=int, default=8, help='number of workers for the dataloader')
+    parser.add_argument('--n_points', type=int, default=4096, help='number of points per cloud')
+    parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
+    parser.add_argument('--lr', type=float, default=0.001, help='learning rate')
+    parser.add_argument('--checkpoint', type=str, help='models checkpoint path')
+
     parser.add_argument('--model_checkpoint', type=str,
                         # default='src/checkpoints/0630-1401_tow_e136.pth'
     )
@@ -433,10 +435,10 @@ if __name__ == '__main__':
 
     train(
         args.paths_list_files,
-        args.number_of_points,
+        args.n_points,
         args.batch_size,
         args.epochs,
-        args.learning_rate,
+        args.lr,
         args.n_workers,
         args.model_checkpoint,
         args.device)
