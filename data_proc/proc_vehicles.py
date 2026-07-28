@@ -148,7 +148,7 @@ def main():
     files = sorted(files)
 
     # Multiprocessing
-    parallel_proc(files, num_cpus=NUM_CPUS)
+    parallel_proc(files[350:2927], num_cpus=NUM_CPUS)
     # for file in tqdm(files):
         # split_pointcloud(file)
 

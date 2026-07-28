@@ -255,12 +255,12 @@ if __name__ == '__main__':
     parser.add_argument('--output_dir', type=str,
                         default='src/results/towers/test_metrics',
                         help='output directory')
-    parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
+    parser.add_argument('--n_workers', type=int, default=1, help='number of workers for the dataloader')
     parser.add_argument('--n_points', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--model_checkpoint', type=str,
                         # default='src/checkpoints/best_towers/0715-1353_tow_e186_iou77.2.pth',
                         # default='src/checkpoints/best_towers/0716-0955_tow_e297_iou76.7.pth', # BEST MODEL
-                        default='src/checkpoints/tower_noEdif/0722-1206_towNoEdif_e44_iou78.5.pth',
+                        default='src/checkpoints/best_towers/0722-1206_towNoEdif_e44_iou78.5.pth',
                         help='models checkpoint path')
     parser.add_argument('--paths_list_files', type=str,
                         default='train_test_files/Lv3Train_towers_80x80_augm6')
@@ -327,8 +327,8 @@ if __name__ == '__main__':
         targets_global = np.empty(0, dtype=int)
         preds_global = np.empty(0, dtype=int)
 
-        for tile in tiles:
-            print(f'--------- TILE: {tile} --------- ')  
+        for i, tile in enumerate(tiles):
+            print(f'--------- TILE: {tile} ({i+1}/{len(tiles)}) --------- ')  
 
             test_files = glob.glob(os.path.join(in_path, '*' + tile + '*.pt'))
 
