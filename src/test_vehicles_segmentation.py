@@ -105,7 +105,7 @@ def test(output_dir,
             # ----------------- postprocessing functions -----------------------------------
             preds = apply_ground_postprocess(preds, pc, feature_index=5)  # feature_index=5 corresponds to is_ground in the input features
 
-            preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_TOWER)
+            preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_VEHICLE)  # Remove small vehicle predictions based on point count
             # Remove vehicle predictions that are above a certain height threshold when it is not a bridge
             preds = rm_vehicles_above_threshold(preds, pc, threshold=5., max_hag=50.)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------
@@ -163,19 +163,14 @@ def test(output_dir,
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output_dir', type=str, default='src/results/test_metrics/vehicles',help='output directory')
+    parser.add_argument('--output_dir', type=str, default='src/results/vehicles/test_metrics',help='output directory')
     parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
     parser.add_argument('--n_points', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--batch_size', type=int, default=64, help='batch size for testing')
     parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path',
                         # default='src/checkpoints/0526-1134feat4.pth')
-                        # default='src/checkpoints/0526-1126feat7.pth')
-                        # default='src/checkpoints/0601-1220bridge.pth')
-                        # default='src/checkpoints/0607-0940znorm_bestVal_loss_e200.pth')
-                        # default='src/checkpoints/0607-0940znorm_e230.pth')
-                        # default='src/checkpoints/vehicles/0702-1439all_e277.pth')
-                        # default='src/checkpoints/vehicles/0702-1425znorm_e272.pth')
-                        default='src/checkpoints/vehicles/best/0702-1439all.pth')
+                        default='src/checkpoints/best_vehicles/0702-1439all.pth')
+                        # default='src/checkpoints/all_vehicles/0722-1205_e222.pth')
     parser.add_argument('--paths_list_files', type=str,
                         # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2') # uncomment for torregrossa
                         default='train_test_files/vehicles_editats_25x25s5_urbanBuffer30m_espolla') # uncomment for espolla

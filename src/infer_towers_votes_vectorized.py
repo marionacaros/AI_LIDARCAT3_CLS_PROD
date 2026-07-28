@@ -32,14 +32,7 @@ logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                     level=logging.INFO,
                     datefmt='%Y-%m-%d %H:%M:%S')
 
-N_CLASSES = 5
-VOTES = 5
-N_SAMPLES = 32  # KNN samples
-MIN_PTS_STORE = 60
-MIN_PTS_TOWER = 50
-MIN_PTS_LINE = 10
-MIN_PTS_WINDTURBINE=500
-MIN_UNCERTAIN_PTS = 10
+
 global DATASET, DEVICE
 
 

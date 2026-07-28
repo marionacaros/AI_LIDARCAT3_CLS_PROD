@@ -35,8 +35,6 @@ def infer(
     model = model.eval()
     torch.backends.cudnn.benchmark = True  # Enable cuDNN auto-tuning for faster inference
 
-    MAX_ID = 500_000_000
-
     # Initialize dataset
     test_dataset = vehiclesSamplingDataset(task='segmentation',
                                             n_points=n_points,
@@ -83,7 +81,7 @@ def infer(
             # ----------------- postprocessing functions -----------------------------------
             preds = apply_ground_postprocess(preds, pc, feature_index=5)  # feature_index=5 corresponds to is_ground in the input features
 
-            preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_TOWER)
+            preds = rm_small_vehicle_preds(preds, min_vehicle_points=MIN_PTS_VEHICLE)
 
             preds = rm_vehicles_above_threshold(preds, pc, threshold=hag_thresh, max_hag=50.)  # Adjust threshold as needed based on validation results
             # ------------------------------------------------------------------------------
@@ -114,7 +112,7 @@ def infer(
             torch.cuda.empty_cache()
 
             # add objects to counters
-            counts['vehicles'] += (points_per_class[:, 1] > MIN_PTS_TOWER).sum().item()
+            counts['vehicles'] += (points_per_class[:, 1] > MIN_PTS_VEHICLE).sum().item()
 
     if ids_all:
         ids_all = np.concatenate(ids_all)
@@ -138,13 +136,13 @@ def infer(
     # check if there enough points of target class in the tile
     n_found_points = obj_tile.shape[0]
 
-    if n_found_points >= MIN_PTS_STORE:
+    if n_found_points >= MIN_PTS_VEHICLE:
         # Sort array based on the first column (id)
         obj_tile = obj_tile[obj_tile[:, 0].argsort()]
         # Drop duplicates based on the first column
         unique_indices = np.unique(obj_tile[:, 0], return_index=True)[1]
 
-        if len(unique_indices) < MIN_PTS_STORE:
+        if len(unique_indices) < MIN_PTS_VEHICLE:
             return None, counts
         
         # get unique points, remove duplicates
@@ -164,16 +162,15 @@ if __name__ == '__main__':
     start_time = time.time()
 
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output_dir', type=str,
+    parser.add_argument('--output_dir', type=str, help='output directory',
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE/infer_modelv2_thresh5m_LASv14',
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec/vehicles',
-                        help='output directory')
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec/vehicles_v2',
+                        )
     parser.add_argument('--n_workers', type=int, default=0, help='number of workers for the dataloader')
     parser.add_argument('--n_sampled_p', type=int, default=4096, help='number of points per point cloud')
     parser.add_argument('--model_checkpoint', type=str, help='model checkpoint path',
-                        # default='src/checkpoints/0526-1134feat4.pth',
-                        # default='src/checkpoints/best/0607-0940znorm_e230.pth')
-                        default='src/checkpoints/vehicles/best/0702-1439all.pth')
+                        default='src/checkpoints/best_vehicles/0702-1439all.pth')
+    
     parser.add_argument('--input_path', type=str,
                         default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64')
     parser.add_argument('--paths_list_files', type=str,

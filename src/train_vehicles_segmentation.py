@@ -177,7 +177,7 @@ def train(
     # 4  Altres
 
     # loss
-    c_weights = torch.tensor([0.5, 3, 1, 1, 1]).float().to(device)
+    c_weights = torch.tensor([0.5, 2, 1, 1, 1]).float().to(device)
     ignore_class = -1
     ls = 0.0
     loss_f = torch.nn.CrossEntropyLoss(weight=c_weights, reduction='mean', ignore_index=ignore_class, label_smoothing=ls)
@@ -429,12 +429,13 @@ if __name__ == '__main__':
     parser.add_argument('--paths_list_files', type=str,
                         # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')  
                         default='train_test_files/vehicles_editats_25x25s5_urbanBuffer30m_espolla')
-    parser.add_argument('--number_of_points', type=int, default=4096, help='number of points per cloud')
+    parser.add_argument('--n_points', type=int, default=4096, help='number of points per cloud')
     parser.add_argument('--batch_size', type=int, default=80, help='batch size')
-    parser.add_argument('--epochs', type=int, default=400, help='number of epochs')
-    parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate')
-    parser.add_argument('--number_of_workers', type=int, default=4, help='number of workers for the dataloader')
-    parser.add_argument('--model_checkpoint', type=str, help='models checkpoint path')
+    parser.add_argument('--epochs', type=int, default=300, help='number of epochs')
+    parser.add_argument('--lr', type=float, default=0.001, help='learning rate')
+    parser.add_argument('--n_workers', type=int, default=4, help='number of workers for the dataloader')
+    parser.add_argument('--checkpoint', type=str, help='models checkpoint path')
+                        # default='src/checkpoints/best_vehicles/0607-0940znorm_e230.pth')
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
 
     args = parser.parse_args()
@@ -442,10 +443,10 @@ if __name__ == '__main__':
 
     train(
         args.paths_list_files,
-        args.number_of_points,
+        args.n_points,
         args.batch_size,
         args.epochs,
-        args.learning_rate,
-        args.number_of_workers,
-        args.model_checkpoint,
+        args.lr,
+        args.n_workers,
+        args.checkpoint,
         args.device)

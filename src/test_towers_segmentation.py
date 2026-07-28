@@ -24,10 +24,6 @@ from sklearn.metrics import confusion_matrix
 import csv
 import matplotlib.pyplot as plt
 
-N_CLASSES = 5
-VOTES = 3
-N_SAMPLES = 32 # KNN samplings of a point cloud
-MIN_PTS_TOWER = 20
 global DATASET, DEVICE
 
 

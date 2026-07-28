@@ -119,18 +119,18 @@ def rm_vehicles_above_threshold(preds, pc, threshold=4.,feat_is_bridge=6, max_ha
     """Relabel vehicle predictions as Altres when the raw HAG feature exceeds a threshold.
     0.1 corresponds to 5m in the original scale normalized by max height = 50m."""
 
-    log_hag = pc[:, 2, :] # feature log(HAG)
-    alpha=20
-    denom = math.log1p(alpha)
-    original_hag = (torch.expm1(log_hag * denom) / alpha) * max_hag
-
     # print(f"Applying post-processing to remove vehicle predictions above HAG threshold of {threshold} (original HAG > {threshold*50:.2f}m)")
-    vehicle_mask = preds == 1
-    high_hag_mask = original_hag > threshold
-    # preds = preds.clone()
 
     # if its not a bridge
-    if pc[:,feat_is_bridge].any() < 0.5:  # feature is_bridge
+    if not pc[:,feat_is_bridge].any().item():  # feature is_bridge
+
+        log_hag = pc[:, 2, :] # feature log(HAG)
+        alpha=20
+        denom = math.log1p(alpha)
+        original_hag = (torch.expm1(log_hag * denom) / alpha) * max_hag
+
+        vehicle_mask = preds == 1
+        high_hag_mask = original_hag > threshold
         
         preds[vehicle_mask & high_hag_mask] = 4
         if (vehicle_mask & high_hag_mask).any():

@@ -331,6 +331,7 @@ class vehiclesSamplingDataset(vehiclesDataset):
         # get labels depending on num classes and dataset
         labels = self.get_labels_segmen(pc, default_class=default_class)  # [n_points]
 
+        # out dims: x, y, log(HAG), I, NDVI, is_ground, is_bridge, z [4096, 8]
         pc = torch.cat((pc[:, :2], pc[:, 10:11],  pc[:, 4:6], pc[:, 8:10], pc[:, 2:3]), dim=1)  
 
         return pc, labels, filename, ids, xyz
