@@ -107,7 +107,7 @@ def main():
     if not os.path.exists(args.out_path):
         os.makedirs(args.out_path)
 
-    files = sorted(files)
+    files = sorted(files) # TODO start at  2927/33947
 
     # Multiprocessing
     parallel_proc(files, num_cpus=NUM_CPUS)
