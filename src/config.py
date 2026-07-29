@@ -19,9 +19,8 @@ HAG_LOG_ALPHA = 20
 N_SAMPLES = 32 # KNN samplings of a point cloud
 VOTES = 5
 
-N_SAMPLES = 0 # KNN samplings of a point cloud
 MAX_ID = 500_000_000
-MIN_PTS_STORE = 60
+MIN_PTS_STORE = 50
 MIN_PTS_TOWER = 50
 MIN_PTS_LINE = 25
 MIN_PTS_WINDTURBINE=500

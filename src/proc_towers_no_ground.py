@@ -46,17 +46,11 @@ def main():
                         default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
                         help='optional text file with laz file names to process instead of globbing in_path')
     parser.add_argument('--out_path', type=str,  help='output directory where processed files are stored',
-                        # default='/dades/LIDAR/towers_detection/TRAIN_80x80_s10_p8k_f32')
                         default='/dades/LIDAR/towers_detection/INFER_EbreSelec_80x80_s14_p8k_f64')
                         # default='/dades/LIDAR/towers_detection/INFER_filtreEdif_107EbreSelec_80x80_s10_p4k_f64')
-                        # default='/dades/LIDAR/towers_detection/TRAIN_Ter_80x80_s10_p8k_f32')
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/LIDARCAT3_TRAIN_NoEdif_618blocs_80x80_s10_p4k_f32')
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Ebre_80x80_s14_p8k_f64')
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/TRAIN_Ter_NoEdif_80x80_s10_p4k_f32')
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
-                        # default='LIDARCAT3-inferTorres', 
-                        # default='TerLiDAR', 
-                        default='LIDARCAT3-selecInferTorres', 
+                        default='LIDARCAT3-inferTorres', 
                         )
     parser.add_argument('--store_double', action='store_true', help='store tensors as double precision')
 
@@ -67,7 +61,19 @@ def main():
     parser.add_argument('--max_intensity', type=float, default=5000.0)
     parser.add_argument('--cpus', type=int, default=16, help='number of CPUs for multiprocessing')
     parser.add_argument('--max_n_pts', type=int, default=400000, help='max points for preprocessing')
+    parser.add_argument(
+        '--start_idx',
+        type=int,
+        default=0,
+        help='Start index of files to process (inclusive)'
+    )
 
+    parser.add_argument(
+        '--end_idx',
+        type=int,
+        default=None,
+        help='End index of files to process (exclusive)'
+    )
     args = parser.parse_args()
     start_time = time.time()
 
@@ -107,8 +113,21 @@ def main():
     if not os.path.exists(args.out_path):
         os.makedirs(args.out_path)
 
-    files = sorted(files) # TODO start at  2927/33947
+    files = sorted(files) 
 
+    # Select only the requested range of files
+    start_idx = args.start_idx
+    end_idx = args.end_idx
+
+    files = files[start_idx:end_idx]
+
+    logging.info(
+        f'Processing files from index {start_idx} '
+        f'to {end_idx} (exclusive)'
+    )
+
+    logging.info(f'Number of files in this batch: {len(files)}')
+    
     # Multiprocessing
     parallel_proc(files, num_cpus=NUM_CPUS)
     # for file in tqdm(files):
@@ -189,12 +208,6 @@ def split_pointcloud(f):
             print(f"Warning: No valid points found in {f_name}.")
             max_distance = None
             return
-
-        # Guardar en CSV
-        # OUTPUT_CSV = "/dades/LIDAR/towers_detection/Z31_distance_values.csv"
-        # with open(OUTPUT_CSV, mode="a", newline="") as file:
-            # writer = csv.writer(file)
-            # writer.writerow([f_name, min_distance, max_distance, pc[:, 0].min(), pc[:, 0].max(), pc[:, 1].min(), pc[:, 1].max(), pc[:, 2].min(), pc[:, 2].max()])
 
         # Check max height is above 5 meters
         if max_distance > 5:

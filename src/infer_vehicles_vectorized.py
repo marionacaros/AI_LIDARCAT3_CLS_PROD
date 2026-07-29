@@ -185,6 +185,14 @@ if __name__ == '__main__':
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                         level=logging.DEBUG, datefmt='%Y-%m-%d %H:%M:%S')
+    
+    # load model
+    model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
+    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=N_FEATURES, device=args.device)
+    MODEL_NAME = os.path.basename(model_checkpoint_abs).split(':')[0].split('.')[0]
+    
+    # create output directory with name of model
+    # args.output_dir = os.path.join(args.output_dir, 'infer_m'+ MODEL_NAME)
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
@@ -208,11 +216,6 @@ if __name__ == '__main__':
     
     DATASET = 'VEHICLES'
     logging.info(f'DATASET: {DATASET}')
-
-    # load model
-    model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
-    model = load_model(model_checkpoint_abs, N_CLASSES, n_feat=N_FEATURES, device=args.device)
-    MODEL_NAME = os.path.basename(model_checkpoint_abs).split(':')[0].split('.')[0]
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)

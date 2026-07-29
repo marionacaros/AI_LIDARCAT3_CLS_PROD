@@ -171,14 +171,6 @@ def test(output_dir,
                     indices_xyz = find_indices_in_tensors(ids[:n_o_points], ids_ini[:n_o_points])
                     preds_all = preds.cpu()
                     preds_plot = preds_all[:n_sampled_p]
-                    # plot_two_pointclouds(xyz[indices_xyz,:],
-                    #                         pc_2=pc[:n_sampled_p, :].cpu().numpy(),
-                    #                         labels=preds_all[:n_o_points],
-                    #                         labels_2=preds_1,
-                    #                         name=file_name + f'prova_v{v}',
-                    #                         path_plot=os.path.join(output_dir, 'plots', 'preds'),
-                    #                         point_size=2)
-
                     fname_0 = file_name[0].split('/')[-1].split('.')[0]
                     plot_pc_tensorboard(xyz[indices_xyz,:],
                             labels_left=preds_plot, 
@@ -239,6 +231,8 @@ def test(output_dir,
                 preds_block = refine(xyz, preds_block, clase_objetivo=2, iteraciones=2, radio_asignacion=0.5) # recuperar punts de linia
             if points_per_class[1] > MIN_PTS_TOWER:
                 preds_block = refine(xyz, preds_block, clase_objetivo=1, iteraciones=1, radio_asignacion=1) # recuperar punts de torre
+            if points_per_class[3] > MIN_PTS_WINDTURBINE:
+                preds_block = refine(xyz, preds_block, clase_objetivo=3, iteraciones=1, radio_asignacion=1) # recuperar punts de turbinas
 
             # # If a class does not have enough support, collapse it back to the default class.
             # class_min_points = {
@@ -351,51 +345,50 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--output_dir', type=str,
-                        # default='/home/m.caros/work/3DSemanticSegmentation/src/results/test_metrics/knn_test_results',
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/Z31/seg_04-07_noRoofc12_192',
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/Z31/seg_04-07_noRoofc12_192_v3',
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec/torres_linies_molins',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreAll/torres_linies_molins',
                         help='output directory')
     
     parser.add_argument('--in_path', type=str,
-                        default='/dades/LIDAR/towers_detection/INFER_107EbreSelec_80x80_s10_p8k_f64',
+                        default='/dades/LIDAR/towers_detection/INFER_EbreSelec_80x80_s14_p8k_f64',
                         help='path to the dataset')
     
     parser.add_argument('--n_workers', type=int, default=1, help='number of workers for the dataloader')
-    parser.add_argument('--n_sampled_p', type=int, default=4096, help='number of points per point cloud') #TODO Comparar resultats amb 2048
+    parser.add_argument('--n_sampled_p', type=int, default=8000, help='number of points per point cloud') #TODO Comparar resultats amb 2048
     parser.add_argument('--model_checkpoint', type=str,
                         default='src/checkpoints/best_towers/0716-0955_tow_e297_iou76.7.pth',
                         help='models checkpoint path')
     
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
-    
+    parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-EBRE', help='name of the dataset')
+
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                         level=logging.DEBUG,
                         datefmt='%Y-%m-%d %H:%M:%S')
-    logging.info(f"Votes: {VOTES}")
 
     # load model
     model = load_model(args.model_checkpoint, N_CLASSES, N_FEATURES_TOWERS, device=args.device)
     MODEL_NAME = args.model_checkpoint.split('/')[-1].split(':')[0].split('.')[0]
     filter_file= '' #'*ETOHpt303527' 
 
+
     # create output directory with name of model
-    args.output_dir = os.path.join(args.output_dir, 'infer_m'+ MODEL_NAME)
+    # args.output_dir = os.path.join(args.output_dir, 'infer_m'+ MODEL_NAME)
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
 
     in_path = args.in_path
-    logging.info(f'------------------------------------')
     logging.info(f'INPUT DATASET PATH: {args.in_path}')
     logging.info(f'OUTPUT DIRECTORY: {args.output_dir}')
     logging.info(f'SAMPLED POINTS: {args.n_sampled_p}')
     logging.info(f'APPLIED FILTER: {filter_file}')
+    logging.info(f"Votes: {VOTES}")
+
     test_files =  glob.glob(os.path.join(in_path, filter_file + '*.pt'))  # todo filter las file
     
-    DATASET = in_path.split('/')[-1]
-    logging.info(f'DATASET: {DATASET}')
+        
+    logging.info(f'DATASET: {args.dataset_name}')
     logging.info(f'DEVICE: {args.device}')
 
     # list of tiles
@@ -413,7 +406,7 @@ if __name__ == '__main__':
     # Initialize empty arrays
     preds_arr = np.empty(0, dtype=int)
 
-    dataset = 'knn_s' + str(N_SAMPLES) + '_' + str(args.n_sampled_p) + '_' + MODEL_NAME + '_' + DATASET 
+    dataset = 'knn_s' + str(N_SAMPLES) + '_' + str(args.n_sampled_p) + '_' + MODEL_NAME + '_' + args.dataset_name
     logging.info(f"Dataset config: {dataset}\n")
 
     with open(os.path.join(args.output_dir, 'results_counts_' + dataset + '.csv'), mode='w+', newline='') as file:
@@ -450,7 +443,7 @@ if __name__ == '__main__':
             # store csv with tile name, time, num. points
             with open(os.path.join(args.output_dir, 'results_counts_' + dataset + '.csv'), mode='a', newline='') as file:
                 writer = csv.writer(file, delimiter=';')
-                writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]),len(xyz_tile[xyz_tile[:,3]==4]), counts['towers'], counts['lines'], counts['windturbines']])
+                writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]),len(xyz_tile[xyz_tile[:,3]==3]), counts['towers'], counts['lines'], counts['windturbines']])
 
     time_min = round((time.time() - start_time) / 60, 3)
     print("--- TOTAL TIME: %s min ---" % str(time_min))
