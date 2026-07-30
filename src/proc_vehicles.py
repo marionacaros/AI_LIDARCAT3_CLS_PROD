@@ -83,25 +83,21 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('--in_path', type=str, help='input directory where LAZ files are stored',
-                        # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_Edicio_Vehicles',  
-                        # default= '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_PerValidacio',  
                         default = '/mnt/lidar_BK/LAZ_L3v1_Backup',
                         # default = '/mnt/QPcotLIDev01/LiDAR/Test_TER_Vehicles/Blocs_L3_Rotondes_Parquings',
                         )
     parser.add_argument('--out_path',  type=str,  help='output directory where processed files are stored',
-                        # default='/dades/LIDAR/vehicle_detection/TRAIN-TERLIDAR-L3-VEHICLES_filtratUrbaBuffer30m',
                         # default='/dades/LIDAR/vehicle_detection/ROTONDES_PARQUINGS_VEHICLES',
-                        # default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64',
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_allEbre_filtratUrbaB30m_f64',
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_all_filtratUrbaB30m_f64',
                        )
     parser.add_argument('--file_list', type=str, help='optional text file with laz/las file names to process instead of scanning in_path',
                         # default='doc_txt/llista_blocs_seleccionats_inferencia.txt',
                         )
     parser.add_argument('--w_size', type=int, default=25, help='window size in meters')
-    parser.add_argument('--stride', default=5, type=int, help='overlap window in meters')
+    parser.add_argument('--stride', default=20, type=int, help='overlap window in meters')
     parser.add_argument('--max_height', type=float, default=50.0)
     parser.add_argument('--max_intensity', type=float, default=5000.0)
-    parser.add_argument('--num_cpus', type=int, default=16, help='number of CPUs for multiprocessing')
+    parser.add_argument('--cpus', type=int, default=16, help='number of CPUs for multiprocessing')
     parser.add_argument('--store_double', action='store_true', help='store tensors as double precision')
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
                         default='VEHICLES')
@@ -112,7 +108,7 @@ def main():
 
     global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, MAX_H, STRIDE, NO_URBAN_MASK
     NO_URBAN_MASK = args.no_urban_mask
-    NUM_CPUS = args.num_cpus
+    NUM_CPUS = args.cpus
     STORE_DOUBLE = args.store_double
     DATASET_NAME = args.dataset_name
     OUT_PATH = args.out_path
@@ -120,7 +116,7 @@ def main():
     W_SIZE = args.w_size
     MAX_H = args.max_height
     MAX_I = args.max_intensity
-    STRIDE = W_SIZE - args.stride
+    STRIDE = args.stride
 
     files = []
     if args.file_list:
@@ -136,8 +132,8 @@ def main():
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
     logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')
     logging.info(f'NO_URBAN_MASK: {NO_URBAN_MASK}')
-    logging.info(f'OVERLAP: {args.stride} m. moving {STRIDE} m.')
-    logging.info(f'CPUS: {args.num_cpus}')
+    logging.info(f'OVERLAP: {W_SIZE - STRIDE} m. moving {STRIDE} m.')
+    logging.info(f'CPUS: {args.cpus}')
     logging.info(f'Input path: {args.in_path}')
     logging.info(f'Output path: {args.out_path}')
     logging.info(f'Num of files: {len(files)}')

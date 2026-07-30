@@ -61,19 +61,7 @@ def main():
     parser.add_argument('--max_intensity', type=float, default=5000.0)
     parser.add_argument('--cpus', type=int, default=16, help='number of CPUs for multiprocessing')
     parser.add_argument('--max_n_pts', type=int, default=400000, help='max points for preprocessing')
-    parser.add_argument(
-        '--start_idx',
-        type=int,
-        default=0,
-        help='Start index of files to process (inclusive)'
-    )
-
-    parser.add_argument(
-        '--end_idx',
-        type=int,
-        default=None,
-        help='End index of files to process (exclusive)'
-    )
+    
     args = parser.parse_args()
     start_time = time.time()
 
@@ -115,19 +103,6 @@ def main():
 
     files = sorted(files) 
 
-    # Select only the requested range of files
-    start_idx = args.start_idx
-    end_idx = args.end_idx
-
-    files = files[start_idx:end_idx]
-
-    logging.info(
-        f'Processing files from index {start_idx} '
-        f'to {end_idx} (exclusive)'
-    )
-
-    logging.info(f'Number of files in this batch: {len(files)}')
-    
     # Multiprocessing
     parallel_proc(files, num_cpus=NUM_CPUS)
     # for file in tqdm(files):
@@ -282,7 +257,7 @@ def split_pointcloud(f):
                                     if pc_w.shape[0] >= N_POINTS:
                                         out_fileName = os.path.join(OUT_PATH, fileName)
                                         if os.path.exists(out_fileName + '.pt'):
-                                            logging.info(f'Skipping existing file: {out_fileName}.pt')
+                                            # logging.info(f'Skipping existing file: {out_fileName}.pt')
                                             continue
 
                                         if STORE_DOUBLE:

@@ -371,7 +371,6 @@ if __name__ == '__main__':
     MODEL_NAME = args.model_checkpoint.split('/')[-1].split(':')[0].split('.')[0]
     filter_file= '' #'*ETOHpt303527' 
 
-
     # create output directory with name of model
     # args.output_dir = os.path.join(args.output_dir, 'infer_m'+ MODEL_NAME)
 

@@ -5,29 +5,40 @@
 #
 # DESCRIPCIÓ
 # -----------
-# Aquest script executa el pipeline de processament de dades LiDAR de manera
-# independent per lots (batches).
+# Aquest script executa el pipeline de processament i inferència de dades LiDAR
+# a partir de llistes de blocs.
 #
-# El conjunt de dades complet conté 33.947 fitxers LAS, que es processen en
-# lots de 2.500 fitxers. L'últim lot conté els fitxers restants.
+# Cada lot correspon a un fitxer de text que conté la llista de fitxers LAS a
+# processar. Les llistes es troben al directori:
 #
-# Per a cada lot, el pipeline executa dos passos consecutius:
+#   doc_txt/llistes_inferencia/
+#
+# i segueixen la nomenclatura:
+#
+#   blocs_per_inferir_01.txt
+#   blocs_per_inferir_02.txt
+#   blocs_per_inferir_03.txt
+#   ...
+#
+# Per a cada fitxer de text el pipeline executa:
 #
 #   1. PREPROCESSAMENT
-#      - Selecciona un rang de fitxers LAS a partir de la llista principal
-#        mitjançant els arguments --start_idx i --end_idx.
-#      - Divideix els fitxers LAS seleccionats en finestres més petites de
-#        núvols de punts.
-#      - Calcula i afegeix les característiques necessàries per a la inferència.
-#      - Desa les finestres preprocessades com a fitxers .pt en un directori
-#        específic per a cada lot.
+#      - Llegeix la llista de fitxers LAS del lot.
+#      - Divideix els fitxers en subnúvols de punts.
+#      - Calcula les característiques necessàries (HAG, NDVI, etc.).
+#      - Desa els fitxers preprocessats (.pt) en un directori específic del lot.
 #
 #   2. INFERÈNCIA
-#      - Carrega els fitxers .pt preprocessats corresponents al lot actual.
-#      - Executa el model PointNet++ entrenat per detectar torres, línies i
-#        aerogeneradors.
-#      - Desa els resultats de la inferència en un directori específic del
-#        model i del lot.
+#      - Carrega els fitxers preprocessats del lot.
+#      - Executa el model de segmentació.
+#      - Desa els resultats en un directori específic del model i del lot.
+#
+# El pipeline permet reprendre l'execució després d'una interrupció gràcies als
+# fitxers de checkpoint generats després de completar cada etapa.
+#
+# També és possible començar l'execució des d'un fitxer de text concret,
+# evitant processar els lots anteriors.
+#
 #
 # CHECKPOINTING / PUNTS DE CONTROL
 # ---------------------------------
@@ -45,42 +56,6 @@
 # Els checkpoints només es creen quan el script de Python corresponent
 # finalitza correctament.
 #
-# Si el pipeline falla, en tornar a executar aquest script es saltaran
-# automàticament tots els passos que ja s'hagin completat i es reprendrà
-# l'execució des del primer pas pendent.
-#
-# Per exemple, si el pipeline falla durant la inferència del lot 5:
-#
-#   Lots 1-4:
-#       preprocessament  -> omès
-#       inferència       -> omesa
-#
-#   Lot 5:
-#       preprocessament  -> omès
-#       inferència       -> es torna a executar
-#
-#   Lots 6 en endavant:
-#       preprocessament  -> s'executa
-#       inferència       -> s'executa
-#
-# A més, el script de preprocessament comprova si els fitxers .pt de sortida
-# ja existeixen i els omet. Això proporciona un nivell addicional de
-# recuperació en cas que el preprocessament s'interrompi abans de crear el
-# checkpoint del lot.
-#
-# INDEXACIÓ DELS LOTS
-# -------------------
-# Els índexs dels fitxers utilitzen una indexació basada en 0 en el script
-# de preprocessament, i l'índex final (end_idx) és exclusiu:
-#
-#   Lot 1:    fitxers [0,      2500)
-#   Lot 2:    fitxers [2500,   5000)
-#   ...
-#   Lot 13:   fitxers [30000,  32500)
-#   Lot 14:   fitxers [32500,  33947)
-#
-# El nombre total de lots es calcula automàticament a partir del nombre total
-# de fitxers i de la mida definida per a cada lot.
 #
 # ESTRUCTURA DELS DIRECTORIS
 # ---------------------------
@@ -117,43 +92,109 @@
 # ==============================================================================
 
 
-
 set -euo pipefail
 
 #############################################
 # CONFIGURATION
 #############################################
 
+# opció de començar des d'un fitxer concret, Si és buit començarà pel primer.
+START_BATCH_FILE=""
+
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
 
-PREPROCESS_SCRIPT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/data_proc/proc_towers_no_ground.py"
+PREPROCESS_SCRIPT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/proc_vehicles.py"
 
-INFERENCE_SCRIPT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/infer_towers_votes_vectorized.py"
+INFERENCE_SCRIPT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/infer_vehicles_vectorized.py"
 
 IN_PATH="/mnt/lidar_BK/LAZ_L3v1_Backup"
 
-# FILE_LIST="doc_txt/llista_blocs_seleccionats_inferencia.txt"
+LISTS_DIR="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/doc_txt/llistes_inferencia"
 
-OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Ebre_80x80_s14_p8k_f64"
+OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_25x25_s5_filtratUrba30m_f64"
 
-PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreAll/torres_linies_molins"
+PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/vehicles"
 
 CHECKPOINT_DIR="checkpoints_pipeline"
 
-BATCH_LAS_SIZE=2700
+DATASET_NAME="LIDARCAT3"
 
-DATASET_NAME="LIDARCAT3-EBRE"
-
-N_POINTS=8000
-W_SIZE=80
-STRIDE=65.714
+N_POINTS=4096
+W_SIZE=25
+STRIDE=20 # overlap 5m
 CPUS=16
 MAX_N_PTS=400000
 
-MODEL_CHECKPOINT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_towers/0716-0955_tow_e297_iou76.pth"
+MODEL_CHECKPOINT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_vehicles/0702-1439all.pth"
 MODEL_NAME="$(basename "${MODEL_CHECKPOINT}" .pth)"
-DEVICE="cpu"
+DEVICE="cuda"
 N_WORKERS=1
+
+
+# ==============================================================================
+# FITXER DE LOG DE TEMPS
+# ==============================================================================
+
+TIME_LOG="${CHECKPOINT_DIR}/pipeline_vehicles_times.csv"
+
+# Crear el fitxer amb la capçalera si encara no existeix
+if [ ! -f "${TIME_LOG}" ]; then
+    echo "batch,preprocess_time_min,inference_time_min" > "${TIME_LOG}"
+fi
+
+# ==============================================================================
+# CONTROL DE ESPAI EN DISC
+# ==============================================================================
+
+# Llindars d'espai lliure
+# Mostrar avís quan quedin menys de 500 GB
+WARNING_SPACE_GB=500
+
+# Aturar el pipeline quan quedin menys de 100 GB
+CRITICAL_SPACE_GB=100
+
+
+check_disk_space() {
+
+    # Obtenir l'espai lliure en GB del sistema de fitxers
+    # on es troba OUT_PATH
+    AVAILABLE_GB=$(df -BG "${OUT_PATH}" | awk 'NR==2 {gsub("G","",$4); print $4}')
+
+    echo ""
+    echo "----------------------------------------------"
+    echo "Comprovacio d'espai lliure al disc: ${AVAILABLE_GB} GB"
+
+    # Aturar si l'espai és críticament baix
+    if [ "${AVAILABLE_GB}" -lt "${CRITICAL_SPACE_GB}" ]; then
+
+        echo ""
+        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo "ERROR: ESPAI INSUFICIENT AL DISC"
+        echo "Espai lliure: ${AVAILABLE_GB} GB"
+        echo "Llindar crític: ${CRITICAL_SPACE_GB} GB"
+        echo "Pipeline aturat."
+        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo ""
+
+        exit 1
+
+    # Mostrar avís si queda poc espai
+    elif [ "${AVAILABLE_GB}" -lt "${WARNING_SPACE_GB}" ]; then
+
+        echo ""
+        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo "AVÍS: QUEDA POC ESPAI AL DISC"
+        echo "Espai lliure: ${AVAILABLE_GB} GB"
+        echo "Llindar d'avís: ${WARNING_SPACE_GB} GB"
+        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo ""
+
+    else
+
+        echo "Espai disponible suficient."
+
+    fi
+}
 
 
 #############################################
@@ -168,60 +209,80 @@ mkdir -p "${PREDICTION_PATH}"
 # COUNT FILES
 #############################################
 
-TOTAL_FILES=$(find "${IN_PATH}" -maxdepth 1 \( -name "*.las" -o -name "*.laz" \) | wc -l)
+mapfile -t BATCH_FILES < <(find "${LISTS_DIR}" -maxdepth 1 -name "*.txt" | sort)
 
-N_BATCHES=$(( (TOTAL_FILES + BATCH_LAS_SIZE - 1) / BATCH_LAS_SIZE ))
+N_BATCHES=${#BATCH_FILES[@]}
 
 echo ""
 echo "**********************************************************************"
-echo " INICIANT INFERÈNCIA DEL MODEL DE TORRES, LÍNIES I MOLINS"
+echo " INICIANT INFERÈNCIA DEL MODEL DE VEHICLES"
 echo "**********************************************************************"
+sleep 1
 echo ""
 echo "Directori d'entrada   : ${IN_PATH}"
-echo "Total de fitxers .LAS : ${TOTAL_FILES}"
-echo "Mida del lot          : ${BATCH_LAS_SIZE}"
 echo "Nombre de lots        : ${N_BATCHES}"
 echo "Model                 : ${MODEL_NAME}"
-echo "**********************************************************************"
 
 #############################################
 # MAIN PIPELINE
 #############################################
 
-for ((BATCH_ID=1; BATCH_ID<=N_BATCHES; BATCH_ID++)); do
+# començar des del primer lot per defecte
+START_INDEX=0
 
-    START_IDX=$(( (BATCH_ID - 1) * BATCH_LAS_SIZE ))
+if [ -n "${START_BATCH_FILE}" ]; then
 
-    END_IDX=$(( BATCH_ID * BATCH_LAS_SIZE ))
+    FOUND=false
 
-    # Don't exceed total number of files
-    if [ "${END_IDX}" -gt "${TOTAL_FILES}" ]; then
-        END_IDX="${TOTAL_FILES}"
+    for i in "${!BATCH_FILES[@]}"; do
+
+        if [ "$(basename "${BATCH_FILES[$i]}")" = "${START_BATCH_FILE}" ]; then
+            START_INDEX=$i
+            FOUND=true
+            break
+        fi
+
+    done
+
+    if [ "$FOUND" = false ]; then
+        echo "ERROR: No s'ha trobat ${START_BATCH_FILE}"
+        exit 1
     fi
 
-    N_FILES=$(( END_IDX - START_IDX ))
+fi
+
+for ((i=START_INDEX; i<N_BATCHES; i++)); do
+
+    FILE_LIST="${BATCH_FILES[$i]}"
+
+    BATCH_ID=$((i+1))
 
     BATCH_OUT_PATH="${OUT_PATH}/batch_${BATCH_ID}"
 
-    PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_preprocess.done"
+    PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_preprocess.done"
 
-    INFERENCE_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_inference.done"
+    INFERENCE_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_inference.done"
 
+    #########################################
+    # COMPROVAR ESPAI ABANS DEL PREPROCESSAMENT
+    #########################################
+
+    check_disk_space
 
     echo ""
     echo "=============================================="
     echo " PREPROCESSAT EN 80x80m DE LOT ${BATCH_ID} / ${N_BATCHES}"
     echo "=============================================="
-    echo "Start index       : ${START_IDX}"
-    echo "End index         : ${END_IDX}"
-    echo "N fitxers LAS     : ${N_FILES}"
+    echo "Fitxer de blocs   : $(basename "${FILE_LIST}")"
     echo "Output            : ${BATCH_OUT_PATH}"
-    echo "=============================================="
+    echo ""
 
 
     #########################################
     # PREPROCESSING
     #########################################
+    
+    PREPROCESS_START=$(date +%s)
 
     if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
 
@@ -230,29 +291,29 @@ for ((BATCH_ID=1; BATCH_ID<=N_BATCHES; BATCH_ID++)); do
 
     else
 
-        echo ""
-        echo "*** Iniciant preprocessament del lot ${BATCH_ID}... ***"
+        mkdir -p "${BATCH_OUT_PATH}"
 
-        # mkdir -p "${BATCH_OUT_PATH}"
+        "${PYTHON}" "${PREPROCESS_SCRIPT}" \
+            --in_path "${IN_PATH}" \
+            --out_path "${BATCH_OUT_PATH}" \
+            --dataset_name "${DATASET_NAME}" \
+            --w_size "${W_SIZE}" \
+            --stride "${STRIDE}" \
+            --cpus "${CPUS}" \
+            --file_list "${FILE_LIST}" \
+            --store_double
 
-        # "${PYTHON}" "${PREPROCESS_SCRIPT}" \
-        #     --in_path "${IN_PATH}" \
-        #     --out_path "${BATCH_OUT_PATH}" \
-        #     --dataset_name "${DATASET_NAME}" \
-        #     --n_points "${N_POINTS}" \
-        #     --w_size "${W_SIZE}" \
-        #     --stride "${STRIDE}" \
-        #     --cpus "${CPUS}" \
-        #     --max_n_pts "${MAX_N_PTS}" \
-        #     --start_idx "${START_IDX}" \
-        #     --end_idx "${END_IDX}"
-
-        # This is reached only if preprocessing
-        # exits successfully.
+        # This is reached only if preprocessing exits successfully.
         touch "${PREPROCESS_CHECKPOINT}"
 
+        PREPROCESS_END=$(date +%s)
+
+        PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
+
+        PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
+        
         echo ""
-        echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. ***"
+        echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
 
     fi
 
@@ -264,6 +325,9 @@ for ((BATCH_ID=1; BATCH_ID<=N_BATCHES; BATCH_ID++)); do
     echo "=============================================="
     echo " INFERÈNCIA DE CLASSES DE LOT ${BATCH_ID} / ${N_BATCHES}"
     echo "=============================================="
+
+    INFERENCE_START=$(date +%s)
+
 
     if [ -f "${INFERENCE_CHECKPOINT}" ]; then
 
@@ -286,15 +350,36 @@ for ((BATCH_ID=1; BATCH_ID<=N_BATCHES; BATCH_ID++)); do
         # exits successfully.
         touch "${INFERENCE_CHECKPOINT}"
 
+        INFERENCE_END=$(date +%s)
+
+        INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
+
+        INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
+
+                
+        echo ""
+        echo "*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+
+
     fi
 
     #########################################
     # BATCH COMPLETED
     #########################################
 
+    #########################################
+    # GUARDAR TEMPS DEL LOT
+    #########################################
+
+    echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN}" >> "${TIME_LOG}"
+
     echo ""
     echo "=============================================="
-    echo " LOT ${BATCH_ID} COMPLETAT"
+    echo "LOT ${BATCH_ID} COMPLETAT"
+    echo "=============================================="
+    echo "Temps preprocessament: ${PREPROCESS_TIME_MIN} minuts"
+    echo "Temps inferència:      ${INFERENCE_TIME_MIN} minuts"
+    echo "Temps total:           $(awk "BEGIN {printf \"%.2f\", (${PREPROCESS_TIME_SEC}+${INFERENCE_TIME_SEC})/60}") minuts"
     echo "=============================================="
 
 done
