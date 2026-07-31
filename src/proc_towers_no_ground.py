@@ -89,6 +89,8 @@ def main():
     else:
         files = collect_input_files(args.in_path)
 
+    # files = files[]
+
     logging.info('----------------------------------------------------------------')
     logging.info(f'DATASET_NAME: {DATASET_NAME}')
     logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')

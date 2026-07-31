@@ -118,11 +118,10 @@ PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/torres_li
 CHECKPOINT_DIR="checkpoints_pipeline"
 
 DATASET_NAME="LIDARCAT3"
-
 N_POINTS=8000
 W_SIZE=80
 STRIDE=65.714
-CPUS=16
+CPUS=10
 MAX_N_PTS=400000
 
 MODEL_CHECKPOINT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_towers/0716-0955_tow_e297_iou76.pth"
@@ -152,7 +151,6 @@ WARNING_SPACE_GB=500
 
 # Aturar el pipeline quan quedin menys de 100 GB
 CRITICAL_SPACE_GB=100
-
 
 check_disk_space() {
 
@@ -256,11 +254,9 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     FILE_LIST="${BATCH_FILES[$i]}"
 
     BATCH_ID=$((i+1))
-
     BATCH_OUT_PATH="${OUT_PATH}/batch_${BATCH_ID}"
 
     PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_preprocess.done"
-
     INFERENCE_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_inference.done"
 
     #########################################
@@ -276,7 +272,6 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     echo "Fitxer de blocs   : $(basename "${FILE_LIST}")"
     echo "Output            : ${BATCH_OUT_PATH}"
     echo ""
-
 
     #########################################
     # PREPROCESSING
@@ -309,16 +304,13 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         touch "${PREPROCESS_CHECKPOINT}"
 
         PREPROCESS_END=$(date +%s)
-
         PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
-
         PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
         
         echo ""
         echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
 
     fi
-
 
     #########################################
     # INFERENCE
@@ -330,12 +322,10 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     INFERENCE_START=$(date +%s)
 
-
     if [ -f "${INFERENCE_CHECKPOINT}" ]; then
 
         echo ""
         echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència.***"
-
 
     else
 
@@ -348,16 +338,11 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --n_sampled_p "${N_POINTS}" \
             --dataset_name "${DATASET_NAME}"
 
-        # This is reached only if inference
-        # exits successfully.
         touch "${INFERENCE_CHECKPOINT}"
 
         INFERENCE_END=$(date +%s)
-
         INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-
         INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
-
                 
         echo ""
         echo "*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"

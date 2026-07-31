@@ -118,7 +118,6 @@ PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/vehicles"
 CHECKPOINT_DIR="checkpoints_pipeline"
 
 DATASET_NAME="LIDARCAT3"
-
 N_POINTS=4096
 W_SIZE=25
 STRIDE=20 # overlap 5m
@@ -259,7 +258,6 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     FILE_LIST="${BATCH_FILES[$i]}"
 
     BATCH_ID=$((i+1))
-
     BATCH_OUT_PATH="${OUT_PATH}/batch_${BATCH_ID}"
 
     PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_vehicles_preprocess.done"
@@ -311,9 +309,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         touch "${PREPROCESS_CHECKPOINT}"
 
         PREPROCESS_END=$(date +%s)
-
         PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
-
         PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
         
         echo ""
@@ -352,9 +348,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         touch "${INFERENCE_CHECKPOINT_1}"
 
         INFERENCE_END=$(date +%s)
-
         INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-
         INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
         echo ""
@@ -384,9 +378,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         touch "${INFERENCE_CHECKPOINT_2}"
 
         INFERENCE_END=$(date +%s)
-
         INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-
         INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
         echo ""

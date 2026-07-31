@@ -112,7 +112,6 @@ def main():
     STORE_DOUBLE = args.store_double
     DATASET_NAME = args.dataset_name
     OUT_PATH = args.out_path
-    DATASET_NAME = OUT_PATH.split('/')[-1]
     W_SIZE = args.w_size
     MAX_H = args.max_height
     MAX_I = args.max_intensity
@@ -144,7 +143,7 @@ def main():
     files = sorted(files)
 
     # Multiprocessing
-    parallel_proc(files[350:2927], num_cpus=NUM_CPUS)
+    parallel_proc(files, num_cpus=NUM_CPUS)
     # for file in tqdm(files):
         # split_pointcloud(file)
 
