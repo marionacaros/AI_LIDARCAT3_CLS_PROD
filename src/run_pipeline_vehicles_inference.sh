@@ -122,13 +122,17 @@ DATASET_NAME="LIDARCAT3"
 N_POINTS=4096
 W_SIZE=25
 STRIDE=20 # overlap 5m
-CPUS=16
+CPUS=10
 MAX_N_PTS=400000
 
-MODEL_CHECKPOINT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_vehicles/0702-1439all.pth"
-MODEL_NAME="$(basename "${MODEL_CHECKPOINT}" .pth)"
+MODEL_CHECKPOINT_1="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_vehicles/0702-1439all.pth"
+MODEL_NAME_1="$(basename "${MODEL_CHECKPOINT_1}" .pth)"
+
+MODEL_CHECKPOINT_2="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_vehicles/0607-0940znorm_e230.pth"
+MODEL_NAME_2="$(basename "${MODEL_CHECKPOINT_2}" .pth)"
+
 DEVICE="cuda"
-N_WORKERS=1
+N_WORKERS=2
 
 
 # ==============================================================================
@@ -143,7 +147,7 @@ if [ ! -f "${TIME_LOG}" ]; then
 fi
 
 # ==============================================================================
-# CONTROL DE ESPAI EN DISC
+# CONTROL D'ESPAI EN DISC
 # ==============================================================================
 
 # Llindars d'espai lliure
@@ -153,11 +157,9 @@ WARNING_SPACE_GB=500
 # Aturar el pipeline quan quedin menys de 100 GB
 CRITICAL_SPACE_GB=100
 
-
 check_disk_space() {
 
-    # Obtenir l'espai lliure en GB del sistema de fitxers
-    # on es troba OUT_PATH
+    # Obtenir l'espai lliure en GB del sistema de fitxers on es troba OUT_PATH
     AVAILABLE_GB=$(df -BG "${OUT_PATH}" | awk 'NR==2 {gsub("G","",$4); print $4}')
 
     echo ""
@@ -221,7 +223,8 @@ sleep 1
 echo ""
 echo "Directori d'entrada   : ${IN_PATH}"
 echo "Nombre de lots        : ${N_BATCHES}"
-echo "Model                 : ${MODEL_NAME}"
+echo "Model 01              : ${MODEL_NAME_1}"
+echo "Model 02              : ${MODEL_NAME_2}"
 
 #############################################
 # MAIN PIPELINE
@@ -259,9 +262,10 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     BATCH_OUT_PATH="${OUT_PATH}/batch_${BATCH_ID}"
 
-    PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_preprocess.done"
+    PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_vehicles_preprocess.done"
 
-    INFERENCE_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_inference.done"
+    INFERENCE_CHECKPOINT_1="${CHECKPOINT_DIR}/batch_${BATCH_ID}_vehicles_inference_1.done"
+    INFERENCE_CHECKPOINT_2="${CHECKPOINT_DIR}/batch_${BATCH_ID}_vehicles_inference_2.done"
 
     #########################################
     # COMPROVAR ESPAI ABANS DEL PREPROCESSAMENT
@@ -271,7 +275,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     echo ""
     echo "=============================================="
-    echo " PREPROCESSAT EN 80x80m DE LOT ${BATCH_ID} / ${N_BATCHES}"
+    echo " PREPROCESSAT EN 25x25m DE LOT ${BATCH_ID} / ${N_BATCHES}"
     echo "=============================================="
     echo "Fitxer de blocs   : $(basename "${FILE_LIST}")"
     echo "Output            : ${BATCH_OUT_PATH}"
@@ -317,7 +321,6 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     fi
 
-
     #########################################
     # INFERENCE
     #########################################
@@ -328,19 +331,17 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     INFERENCE_START=$(date +%s)
 
-
-    if [ -f "${INFERENCE_CHECKPOINT}" ]; then
+    if [ -f "${INFERENCE_CHECKPOINT_1}" ]; then
 
         echo ""
-        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència.***"
-
+        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 01.***"
 
     else
 
         "${PYTHON}" "${INFERENCE_SCRIPT}" \
             --in_path "${BATCH_OUT_PATH}" \
-            --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\
-            --model_checkpoint "${MODEL_CHECKPOINT}" \
+            --output_dir "${PREDICTION_PATH}/${MODEL_NAME_1}/batch_${BATCH_ID}"\
+            --model_checkpoint "${MODEL_CHECKPOINT_1}" \
             --device "${DEVICE}" \
             --n_workers "${N_WORKERS}" \
             --n_sampled_p "${N_POINTS}" \
@@ -348,28 +349,55 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
         # This is reached only if inference
         # exits successfully.
-        touch "${INFERENCE_CHECKPOINT}"
+        touch "${INFERENCE_CHECKPOINT_1}"
 
         INFERENCE_END=$(date +%s)
 
         INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
 
         INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
-
                 
         echo ""
-        echo "*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+        echo "*** Inferència model 01 del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+    fi
 
+    ################################ INFERÈNCIA AMB MODEL 02 #################################################
 
+    if [ -f "${INFERENCE_CHECKPOINT_2}" ]; then
+
+        echo ""
+        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 02.***"
+
+    else
+
+        "${PYTHON}" "${INFERENCE_SCRIPT}" \
+            --in_path "${BATCH_OUT_PATH}" \
+            --output_dir "${PREDICTION_PATH}/${MODEL_NAME_2}/batch_${BATCH_ID}"\
+            --model_checkpoint "${MODEL_CHECKPOINT_2}" \
+            --device "${DEVICE}" \
+            --n_workers "${N_WORKERS}" \
+            --n_sampled_p "${N_POINTS}" \
+            --dataset_name "${DATASET_NAME}"
+
+        # This is reached only if inference
+        # exits successfully.
+        touch "${INFERENCE_CHECKPOINT_2}"
+
+        INFERENCE_END=$(date +%s)
+
+        INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
+
+        INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
+                
+        echo ""
+        echo "*** Inferència model 02 del lot ${BATCH_ID} finalitzada. Temps dels 2 models: ${INFERENCE_TIME_MIN} min ***"
     fi
 
     #########################################
-    # BATCH COMPLETED
+    # LOT CLASSIFICAT
     #########################################
 
-    #########################################
     # GUARDAR TEMPS DEL LOT
-    #########################################
 
     echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN}" >> "${TIME_LOG}"
 
