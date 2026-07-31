@@ -30,7 +30,7 @@ def infer(
          n_points,
          plot_objects=False,
          device='cuda',
-         hag_thresh=4.):
+         hag_thresh=5.):
     
     model = model.eval()
     torch.backends.cudnn.benchmark = True  # Enable cuDNN auto-tuning for faster inference
@@ -162,6 +162,9 @@ if __name__ == '__main__':
     start_time = time.time()
 
     parser = argparse.ArgumentParser()
+    parser.add_argument('--input_path', type=str,
+                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64')
+    
     parser.add_argument('--output_dir', type=str, help='output directory',
                         # default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/VEHICLES_INFERENCE/infer_modelv2_thresh5m_LASv14',
                         default='/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_EbreSelec/vehicles_v2',
@@ -171,8 +174,6 @@ if __name__ == '__main__':
     parser.add_argument('--model_checkpoint', type=str, help='model checkpoint path',
                         default='src/checkpoints/best_vehicles/0702-1439all.pth')
     
-    parser.add_argument('--input_path', type=str,
-                        default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64')
     parser.add_argument('--paths_list_files', type=str,
                         # default='train_test_files/terlidar_vehicles_25x25_urbanBuffer30m_augm2')
                         # default='train_test_files/infer_vehicles_25x25_urbanBuffer30m')

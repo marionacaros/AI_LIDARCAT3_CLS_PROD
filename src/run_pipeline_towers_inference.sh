@@ -127,7 +127,7 @@ MAX_N_PTS=400000
 MODEL_CHECKPOINT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_towers/0716-0955_tow_e297_iou76.pth"
 MODEL_NAME="$(basename "${MODEL_CHECKPOINT}" .pth)"
 DEVICE="cuda"
-N_WORKERS=1
+N_WORKERS=2
 
 
 # ==============================================================================

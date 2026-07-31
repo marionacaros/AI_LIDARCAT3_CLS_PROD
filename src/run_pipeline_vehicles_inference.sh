@@ -132,6 +132,7 @@ MODEL_NAME_2="$(basename "${MODEL_CHECKPOINT_2}" .pth)"
 
 DEVICE="cuda"
 N_WORKERS=2
+MODEL_BATCH_SIZE=32
 
 
 # ==============================================================================
@@ -341,7 +342,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --device "${DEVICE}" \
             --n_workers "${N_WORKERS}" \
             --n_sampled_p "${N_POINTS}" \
-            --dataset_name "${DATASET_NAME}"
+            --dataset_name "${DATASET_NAME}" \
+            --batch_size "${MODEL_BATCH_SIZE}"
 
         # This is reached only if inference
         # exits successfully.
@@ -372,6 +374,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --n_workers "${N_WORKERS}" \
             --n_sampled_p "${N_POINTS}" \
             --dataset_name "${DATASET_NAME}"
+            --batch_size "${MODEL_BATCH_SIZE}"
+
 
         # This is reached only if inference
         # exits successfully.

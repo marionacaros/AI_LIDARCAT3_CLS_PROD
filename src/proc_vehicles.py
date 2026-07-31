@@ -19,7 +19,7 @@ import utils_proc as proc_utils
 matplotlib.use('Agg')
 
 logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
-                    level=logging.INFO,
+                    level=logging.WARNING,
                     datefmt='%Y-%m-%d %H:%M:%S')
 
 from utils_proc import (
@@ -127,20 +127,21 @@ def main():
                 files.append(os.path.join(args.in_path, file_name))
     else:
         files = collect_input_files(args.in_path)
-
-    logging.info(f'DATASET_NAME: {DATASET_NAME}')
-    logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')
-    logging.info(f'NO_URBAN_MASK: {NO_URBAN_MASK}')
-    logging.info(f'OVERLAP: {W_SIZE - STRIDE} m. moving {STRIDE} m.')
-    logging.info(f'CPUS: {args.cpus}')
-    logging.info(f'Input path: {args.in_path}')
-    logging.info(f'Output path: {args.out_path}')
-    logging.info(f'Num of files: {len(files)}')
-
+    
     if not os.path.exists(args.out_path):
         os.makedirs(args.out_path)
 
     files = sorted(files)
+
+    print(f'DATASET_NAME: {DATASET_NAME}')
+    print(f'STORE_DOUBLE: {STORE_DOUBLE}')
+    print(f'OVERLAP: {args.w_size - args.stride} m. moving {STRIDE} m.')
+    print(f'NUM LAS BLOCKS: {len(files)}')
+    print('PROCESSING PARAMETERS:')
+    print('')
+    for arg_name, arg_value in vars(args).items():
+        print(f'  {arg_name}: {arg_value}') 
+    print('==============================================')  
 
     # Multiprocessing
     parallel_proc(files, num_cpus=NUM_CPUS)
@@ -237,15 +238,13 @@ def preprocess_block(pc_w, f_name='', block_name=''):
 
     # discard blocks with too few points
     if n_points < 1200:
-        # if car_indices[0].size > 15:
-            # logging.warning(f"Block has {n_points} points and {car_indices[0].size} class VEHICLE points.")
-            # save_small_block_plot(pc_w, f_name, block_name, car_indices[0].size)
+        logging.info(f"Block has {n_points} points, fewer than 1200 points. Skipping block.")
         return pc_w, n_points, 0, 'skipped_too_few', False, vehicle_flag
     
     # if there are fewer than 20 ground points discard block and no bridges (class 17) either
     if np.sum(pc_w[:, 3] == 2.) < 20 and not (pc_w[:, 3] == 17.).any():
         if car_indices[0].size > 15:
-            logging.warning(f"Block has {n_points} points, fewer than 20 ground points, and {car_indices[0].size} class VEHICLE points.")
+            logging.info(f"Block has {n_points} points, fewer than 20 ground points, and {car_indices[0].size} class VEHICLE points.")
             # save_small_block_plot(pc_w, f_name, block_name, car_indices[0].size)
         return pc_w, n_points, 0, 'skipped_no_ground', False, vehicle_flag
 
@@ -346,7 +345,7 @@ def add_ground_points(pc_w, target_points=4096):
     ground_indices = np.where(ground_mask)[0]
     
     if len(ground_indices) == 0:
-        # logging.warning(f"No ground points (class 2) available to add. Block has {current_points} points.")
+        logging.info(f"No ground points (class 2) available to add. Block has {current_points} points.")
         return pc_w, 0
     
     # Randomly sample ground points with replacement
@@ -455,7 +454,7 @@ def split_pointcloud(f):
                         mask_chunk = src_mask.read(1, window=window)
                     
                         if mask_chunk.size == 0:
-                            logging.warning(f"Mask chunk is empty for block {i_w} in file {f_name}. Skipping block.")
+                            logging.info(f"Mask chunk is empty for block {i_w} in file {f_name}. Skipping block.")
                             continue
 
                         mask_ratio_ones = np.mean(mask_chunk == 1)
@@ -490,7 +489,7 @@ def split_pointcloud(f):
                                 'n_ground_points': n_ground_points,
                                 'n_vehicle_points': n_vehicle_points,
                             })
-                            # logging.info(f"Block {save_block}, Status: {status}, Points: {n_points}, Added: {points_added}")
+                            logging.debug(f"Block {save_block}, Status: {status}, Points: {n_points}, Added: {points_added}")
                         
                         # Save the block if it meets criteria
                         if save_block:

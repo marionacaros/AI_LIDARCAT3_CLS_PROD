@@ -13,7 +13,7 @@ import multiprocessing
 import logging
 
 logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
-                    level=logging.INFO,
+                    level=logging.WARNING,
                     datefmt='%Y-%m-%d %H:%M:%S')
 
 def main():
@@ -89,21 +89,20 @@ def main():
     else:
         files = collect_input_files(args.in_path)
 
-    # files = files[]
-
-    logging.info('----------------------------------------------------------------')
-    logging.info(f'DATASET_NAME: {DATASET_NAME}')
-    logging.info(f'STORE_DOUBLE: {STORE_DOUBLE}')
-    logging.info(f'OVERLAP: {args.w_size - args.stride} m. moving {STRIDE} m.')
-    logging.info(f'Num of files: {len(files)}')
-    for arg_name, arg_value in vars(args).items():
-        logging.info(f'  {arg_name}: {arg_value}')   
-    logging.info('----------------------------------------------------------------')
-
     if not os.path.exists(args.out_path):
         os.makedirs(args.out_path)
 
     files = sorted(files) 
+
+    print(f'DATASET_NAME: {DATASET_NAME}')
+    print(f'STORE_DOUBLE: {STORE_DOUBLE}')
+    print(f'OVERLAP: {args.w_size - args.stride} m. moving {STRIDE} m.')
+    print(f'NUM LAS BLOCKS LAS: {len(files)}')
+    print('PROCESSING PARAMETERS:')
+    print('')
+    for arg_name, arg_value in vars(args).items():
+        print(f'  {arg_name}: {arg_value}')   
+    print('==============================================')  
 
     # Multiprocessing
     parallel_proc(files, num_cpus=NUM_CPUS)
@@ -259,7 +258,7 @@ def split_pointcloud(f):
                                     if pc_w.shape[0] >= N_POINTS:
                                         out_fileName = os.path.join(OUT_PATH, fileName)
                                         if os.path.exists(out_fileName + '.pt'):
-                                            # logging.info(f'Skipping existing file: {out_fileName}.pt')
+                                            logging.info(f'Skipping existing file: {out_fileName}.pt')
                                             continue
 
                                         if STORE_DOUBLE:
