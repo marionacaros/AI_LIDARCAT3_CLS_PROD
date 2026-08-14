@@ -162,7 +162,7 @@ if __name__ == '__main__':
     start_time = time.time()
 
     parser = argparse.ArgumentParser()
-    parser.add_argument('--input_path', type=str,
+    parser.add_argument('--in_path', type=str,
                         default='/mnt/QPcotLIDev01/LiDAR/DL_preproc/INF-VEHICLES_selecEbre_filtratUrbaB30m_f64')
     
     parser.add_argument('--output_dir', type=str, help='output directory',
@@ -182,6 +182,7 @@ if __name__ == '__main__':
     parser.add_argument('--batch_size', type=int, default=32, help='batch size for testing')
     parser.add_argument('--HAG_threshold', type=int, default=5, help='threshold for HAG filtering of vehicles')
     parser.add_argument('--las_version', type=str, default='1.4', help='LAS version for output file (1.2 or 1.4)')
+    parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-EBRE', help='name of the dataset')
     
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
@@ -202,8 +203,8 @@ if __name__ == '__main__':
     path_list_files = args.paths_list_files
 
     if path_list_files is None:
-        # get files with glob from input_path
-        test_files = glob.glob(os.path.join(args.input_path, '*.pt'))
+        # get files with glob from in_path
+        test_files = glob.glob(os.path.join(args.in_path, '*.pt'))
 
     else:
         path_list_files_abs = resolve_project_path(path_list_files, PROJECT_ROOT)
@@ -215,7 +216,7 @@ if __name__ == '__main__':
             # /dades/LIDAR/vehicle_detection/TERLIDAR-VEHICLES_filtratUrbaBuffer30m/pc_TERLIDAR-VEHICLES_filtratUrbaBuffer30m_438652_ICGC_w804.pt
             # /dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m/pc_INFERENCIA-VEHICLES_filtratUrbaBuffer30m_L3v1ETOHca423577_w1856.pt
     
-    DATASET = 'VEHICLES'
+    DATASET = args.dataset_name
     logging.info(f'DATASET: {DATASET}')
 
     if not os.path.exists(args.output_dir):

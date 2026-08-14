@@ -256,6 +256,11 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     BATCH_ID=$((i+1))
     BATCH_OUT_PATH="${OUT_PATH}/batch_${BATCH_ID}"
 
+    PREPROCESS_TIME_SEC=0
+    PREPROCESS_TIME_MIN="0.00"
+    INFERENCE_TIME_SEC=0
+    INFERENCE_TIME_MIN="0.00"
+
     PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_preprocess.done"
     INFERENCE_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_inference.done"
 

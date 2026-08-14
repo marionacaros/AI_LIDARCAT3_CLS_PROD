@@ -121,7 +121,7 @@ DATASET_NAME="LIDARCAT3"
 N_POINTS=4096
 W_SIZE=25
 STRIDE=20 # overlap 5m
-CPUS=10
+CPUS=16
 MAX_N_PTS=400000
 
 MODEL_CHECKPOINT_1="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_vehicles/0702-1439all.pth"
@@ -261,6 +261,11 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     BATCH_ID=$((i+1))
     BATCH_OUT_PATH="${OUT_PATH}/batch_${BATCH_ID}"
 
+    PREPROCESS_TIME_SEC=0
+    PREPROCESS_TIME_MIN="0.00"
+    INFERENCE_TIME_SEC=0
+    INFERENCE_TIME_MIN="0.00"
+
     PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_vehicles_preprocess.done"
 
     INFERENCE_CHECKPOINT_1="${CHECKPOINT_DIR}/batch_${BATCH_ID}_vehicles_inference_1.done"
@@ -321,73 +326,74 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     #########################################
     # INFERENCE
     #########################################
-    echo ""
-    echo "=============================================="
-    echo " INFERÈNCIA DE CLASSES DE LOT ${BATCH_ID} / ${N_BATCHES}"
-    echo "=============================================="
+    # echo ""
+    # echo "=============================================="
+    # echo " INFERÈNCIA DE CLASSES DE LOT ${BATCH_ID} / ${N_BATCHES}"
+    # echo "=============================================="
 
-    INFERENCE_START=$(date +%s)
+    # INFERENCE_START=$(date +%s)
 
-    if [ -f "${INFERENCE_CHECKPOINT_1}" ]; then
+    # if [ -f "${INFERENCE_CHECKPOINT_1}" ]; then
 
-        echo ""
-        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 01.***"
+    #     echo ""
+    #     echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 01 ${MODEL_NAME_1}.***"
+    #     echo ""
+    
+    # else
 
-    else
+    #     "${PYTHON}" "${INFERENCE_SCRIPT}" \
+    #         --in_path "${BATCH_OUT_PATH}" \
+    #         --output_dir "${PREDICTION_PATH}/${MODEL_NAME_1}/batch_${BATCH_ID}"\
+    #         --model_checkpoint "${MODEL_CHECKPOINT_1}" \
+    #         --device "${DEVICE}" \
+    #         --n_workers "${N_WORKERS}" \
+    #         --n_sampled_p "${N_POINTS}" \
+    #         --dataset_name "${DATASET_NAME}" \
+    #         --batch_size "${MODEL_BATCH_SIZE}"
 
-        "${PYTHON}" "${INFERENCE_SCRIPT}" \
-            --in_path "${BATCH_OUT_PATH}" \
-            --output_dir "${PREDICTION_PATH}/${MODEL_NAME_1}/batch_${BATCH_ID}"\
-            --model_checkpoint "${MODEL_CHECKPOINT_1}" \
-            --device "${DEVICE}" \
-            --n_workers "${N_WORKERS}" \
-            --n_sampled_p "${N_POINTS}" \
-            --dataset_name "${DATASET_NAME}" \
-            --batch_size "${MODEL_BATCH_SIZE}"
+    #     # This is reached only if inference
+    #     # exits successfully.
+    #     touch "${INFERENCE_CHECKPOINT_1}"
 
-        # This is reached only if inference
-        # exits successfully.
-        touch "${INFERENCE_CHECKPOINT_1}"
-
-        INFERENCE_END=$(date +%s)
-        INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-        INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
+    #     INFERENCE_END=$(date +%s)
+    #     INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
+    #     INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
-        echo ""
-        echo "*** Inferència model 01 del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
-    fi
+    #     echo ""
+    #     echo "*** Inferència model 01 ${MODEL_NAME_1} del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+    # fi
 
-    ################################ INFERÈNCIA AMB MODEL 02 #################################################
+    # ################################ INFERÈNCIA AMB MODEL 02 #################################################
 
-    if [ -f "${INFERENCE_CHECKPOINT_2}" ]; then
+    # if [ -f "${INFERENCE_CHECKPOINT_2}" ]; then
 
-        echo ""
-        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 02.***"
+    #     echo ""
+    #     echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 02 ${MODEL_NAME_2}.***"
 
-    else
+    # else
 
-        "${PYTHON}" "${INFERENCE_SCRIPT}" \
-            --in_path "${BATCH_OUT_PATH}" \
-            --output_dir "${PREDICTION_PATH}/${MODEL_NAME_2}/batch_${BATCH_ID}"\
-            --model_checkpoint "${MODEL_CHECKPOINT_2}" \
-            --device "${DEVICE}" \
-            --n_workers "${N_WORKERS}" \
-            --n_sampled_p "${N_POINTS}" \
-            --dataset_name "${DATASET_NAME}"
-            --batch_size "${MODEL_BATCH_SIZE}"
+    #     "${PYTHON}" "${INFERENCE_SCRIPT}" \
+    #         --in_path "${BATCH_OUT_PATH}" \
+    #         --output_dir "${PREDICTION_PATH}/${MODEL_NAME_2}/batch_${BATCH_ID}"\
+    #         --model_checkpoint "${MODEL_CHECKPOINT_2}" \
+    #         --device "${DEVICE}" \
+    #         --n_workers "${N_WORKERS}" \
+    #         --n_sampled_p "${N_POINTS}" \
+    #         --dataset_name "${DATASET_NAME}"
+    #         --batch_size "${MODEL_BATCH_SIZE}"
 
 
-        # This is reached only if inference
-        # exits successfully.
-        touch "${INFERENCE_CHECKPOINT_2}"
+    #     # This is reached only if inference
+    #     # exits successfully.
+    #     touch "${INFERENCE_CHECKPOINT_2}"
 
-        INFERENCE_END=$(date +%s)
-        INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-        INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
+    #     INFERENCE_END=$(date +%s)
+    #     INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
+    #     INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
-        echo ""
-        echo "*** Inferència model 02 del lot ${BATCH_ID} finalitzada. Temps dels 2 models: ${INFERENCE_TIME_MIN} min ***"
-    fi
+    #     echo ""
+    #     echo "*** Inferència model 02 ${MODEL_NAME_2} del lot ${BATCH_ID} finalitzada. Temps dels 2 models: ${INFERENCE_TIME_MIN} min ***"
+    # fi
 
     #########################################
     # LOT CLASSIFICAT
