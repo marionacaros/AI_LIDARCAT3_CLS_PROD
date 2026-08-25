@@ -62,7 +62,7 @@ def infer(
     xyz_all = []
 
     with torch.no_grad():  # Globally disable gradient computation
-        for i, data in enumerate(tqdm(test_dataloader)):
+        for i, data in enumerate(test_dataloader):
             
             pointcloud, labels_ini, file_name, ids, xyz = data
             
@@ -186,7 +186,7 @@ if __name__ == '__main__':
     
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
-                        level=logging.DEBUG, datefmt='%Y-%m-%d %H:%M:%S')
+                        level=logging.WARNING, datefmt='%Y-%m-%d %H:%M:%S', force=True)
     
     # load model
     model_checkpoint_abs = resolve_project_path(args.model_checkpoint, PROJECT_ROOT)
@@ -217,7 +217,7 @@ if __name__ == '__main__':
             # /dades/LIDAR/vehicle_detection/INFERENCIA-VEHICLES_filtratUrbaBuffer30m/pc_INFERENCIA-VEHICLES_filtratUrbaBuffer30m_L3v1ETOHca423577_w1856.pt
     
     DATASET = args.dataset_name
-    logging.info(f'DATASET: {DATASET}')
+    logging.info(f'Dataset: {DATASET}')
 
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
@@ -228,12 +228,9 @@ if __name__ == '__main__':
 
     # list of tiles
     tiles = list(set([path_f.split('/')[-1].split('_')[-2] for path_f in test_files]))
-    logging.info(f"Number of tiles: {len(tiles)}")
     tiles.sort()
-
     n_tiles=len(tiles)
-
-    logging.info(f"Number of tiles after filtering: {n_tiles}")
+    print(f" Number of tiles: {n_tiles}")
 
     # Initialize empty arrays
     preds_arr = np.empty(0, dtype=int)
@@ -245,8 +242,8 @@ if __name__ == '__main__':
                 writer = csv.writer(file)
                 writer.writerow(['tile', 'time', 'points_vehicles', 'points_buildings', 'points_others', 'num_vehicle_subtiles'])
 
-    for i, tile in enumerate(tiles):
-        print(f'--------- TILE: {tile} --------- ')  
+    for i, tile in enumerate(tqdm(tiles)):
+        # logging.debug(f'--------- TILE: {tile} --------- ')  
         prev_time = time.time()
         found_obj = False
         test_files = glob.glob(os.path.join(in_path, '*' + tile + '*.pt'))
@@ -270,7 +267,7 @@ if __name__ == '__main__':
             found_obj=True
 
         # tile name, time, len(test_files), vehicle subtiles, found_obj
-        print(f"{tile} {i+1}/{n_tiles}, proc. time: {round((time.time() - prev_time) / 60, 3)}, num. test files: {len(test_files)}, vehicle subtiles: {counts['vehicles']}, found obj: {found_obj}")
+        logging.info(f"{tile} {i+1}/{n_tiles}, proc. time: {round((time.time() - prev_time) / 60, 3)}, num. test files: {len(test_files)}, vehicle subtiles: {counts['vehicles']}, found obj: {found_obj}")
 
         if found_obj:
             # store csv with tile name, time, num. points
