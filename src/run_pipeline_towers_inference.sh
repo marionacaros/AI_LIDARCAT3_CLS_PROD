@@ -1,6 +1,8 @@
 #!/bin/bash
 # ==============================================================================
-# PIPELINE PER AL PREPROCESSAMENT I LA INFERÈNCIA DE DADES LiDAR PER BLOCS
+# Autor/a:      Mariona Carós (ICGC)
+# Contacte:     mariona.caros@icgc.cat
+# Descripció:   Pipeline d'inferència per al model de torres, línies i molins.
 # ==============================================================================
 #
 # DESCRIPCIÓ
@@ -98,7 +100,7 @@ set -euo pipefail
 # CONFIGURATION
 #############################################
 
-# opció de començar des d'un fitxer concret, Si és buit començarà pel primer.
+# opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
 START_BATCH_FILE=""
 
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
@@ -128,6 +130,14 @@ MODEL_CHECKPOINT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_
 MODEL_NAME="$(basename "${MODEL_CHECKPOINT}" .pth)"
 DEVICE="cuda"
 N_WORKERS=2
+
+# Estils de text i colors per al terminal
+NC='\e[0m'               # Reset (Sense color)
+BOLD='\e[1m'             # Negreta
+UNDERLINE='\e[4m'        # Subratllat
+CYAN='\e[36m'            # Cian (Títols)
+YELLOW='\e[33m'          # Groc (Dades)
+RED='\e[31m'             # Vermell (Errors)
 
 
 # ==============================================================================
@@ -160,18 +170,18 @@ check_disk_space() {
 
     echo ""
     echo "----------------------------------------------"
-    echo "Comprovacio d'espai lliure al disc: ${AVAILABLE_GB} GB"
+    echo -e "Comprovacio d'espai lliure al disc: ${YELLOW}${AVAILABLE_GB} GB"
 
-    # Aturar si l'espai és críticament baix
+     # Aturar si l'espai és críticament baix
     if [ "${AVAILABLE_GB}" -lt "${CRITICAL_SPACE_GB}" ]; then
 
         echo ""
-        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo -e "${RED}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
         echo "ERROR: ESPAI INSUFICIENT AL DISC"
         echo "Espai lliure: ${AVAILABLE_GB} GB"
         echo "Llindar crític: ${CRITICAL_SPACE_GB} GB"
         echo "Pipeline aturat."
-        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo -e "${RED}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
         echo ""
 
         exit 1
@@ -180,16 +190,16 @@ check_disk_space() {
     elif [ "${AVAILABLE_GB}" -lt "${WARNING_SPACE_GB}" ]; then
 
         echo ""
-        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo -e "${YELLOW}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
         echo "AVÍS: QUEDA POC ESPAI AL DISC"
         echo "Espai lliure: ${AVAILABLE_GB} GB"
         echo "Llindar d'avís: ${WARNING_SPACE_GB} GB"
-        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo -e "${YELLOW}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
         echo ""
 
     else
 
-        echo "Espai disponible suficient."
+        echo -e "${YELLOW}Espai disponible suficient.${NC}"
 
     fi
 }
@@ -211,15 +221,24 @@ mapfile -t BATCH_FILES < <(find "${LISTS_DIR}" -maxdepth 1 -name "*.txt" | sort)
 
 N_BATCHES=${#BATCH_FILES[@]}
 
-echo ""
-echo "**********************************************************************"
+# --- 1. CAPÇALERA D'INICI ---
+echo -e "\n${CYAN}**********************************************************************${NC}"
 echo " INICIANT INFERÈNCIA DEL MODEL DE TORRES, LÍNIES I MOLINS"
-echo "**********************************************************************"
+echo -e "${CYAN}**********************************************************************${NC}"
 sleep 1
+
+# --- 2. INFORMACIÓ DE L'AUTOR/A ---
+echo -e "\n${CYAN}Script desenvolupat per : Mariona Carós${NC}"
+echo -e "${CYAN}Per reportar errors     :${UNDERLINE}mariona.caros@icgc.cat${NC}"
+echo -e "${CYAN}----------------------------------------------------------------------${NC}"
+
+# --- 3. VARIABLES D'ENTORN ---
 echo ""
-echo "Directori d'entrada   : ${IN_PATH}"
-echo "Nombre de lots        : ${N_BATCHES}"
-echo "Model                 : ${MODEL_NAME}"
+echo -e "${BOLD}Configuració de l'entorn:${NC}"
+
+echo -e " Directori d'entrada   : ${YELLOW}${IN_PATH}${NC}"
+echo -e " Nombre de lots        : ${YELLOW}${N_BATCHES}${NC}"
+echo -e " Model                 : ${YELLOW}${MODEL_NAME}${NC}"
 
 #############################################
 # MAIN PIPELINE
@@ -271,11 +290,11 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     check_disk_space
 
     echo ""
-    echo "=============================================="
-    echo " PREPROCESSAT EN 80x80m DE LOT ${BATCH_ID} / ${N_BATCHES}"
-    echo "=============================================="
-    echo "Fitxer de blocs   : $(basename "${FILE_LIST}")"
-    echo "Output            : ${BATCH_OUT_PATH}"
+    echo -e "${CYAN}==============================================${NC}"
+    echo -e " PREPROCESSAT EN 80x80m DE LOT ${BATCH_ID} / ${N_BATCHES}${NC}"
+    echo -e "${CYAN}==============================================${NC}"
+    echo -e "Fitxer de blocs   : $(basename "${FILE_LIST}")"
+    echo -e "Output            : ${BATCH_OUT_PATH}"
     echo ""
 
     #########################################
@@ -321,9 +340,9 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     # INFERENCE
     #########################################
     echo ""
-    echo "=============================================="
+    echo -e "${CYAN}==============================================${NC}"
     echo " INFERÈNCIA DE CLASSES DE LOT ${BATCH_ID} / ${N_BATCHES}"
-    echo "=============================================="
+    echo -e "${CYAN}==============================================${NC}"
 
     INFERENCE_START=$(date +%s)
 

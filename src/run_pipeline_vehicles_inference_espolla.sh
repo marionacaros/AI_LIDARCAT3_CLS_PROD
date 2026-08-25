@@ -101,7 +101,7 @@ set -euo pipefail
 # CONFIGURATION
 #############################################
 
-# opció de començar des d'un fitxer concret, Si és buit començarà pel primer.
+# opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
 START_BATCH_FILE="blocs_per_inferir_02.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python"
@@ -232,10 +232,9 @@ echo -e "\n${CYAN}**************************************************************
 echo -e "${BOLD}  INICIANT INFERÈNCIA DEL MODEL DE VEHICLES${NC}"
 echo -e "${CYAN}**********************************************************************${NC}"
 sleep 1
-echo ""
 
 # --- 2. INFORMACIÓ DE L'AUTOR/A ---
-echo -e "${CYAN}Script desenvolupat per : Mariona Carós${NC}"
+echo -e "\n${CYAN}Script desenvolupat per : Mariona Carós${NC}"
 echo -e "${CYAN}Per reportar errors     :${UNDERLINE}mariona.caros@icgc.cat${NC}"
 echo -e "${CYAN}----------------------------------------------------------------------${NC}"
 
@@ -270,7 +269,7 @@ if [ -n "${START_BATCH_FILE}" ]; then
     done
 
     if [ "$FOUND" = false ]; then
-        echo "${RED}ERROR: No s'ha trobat ${START_BATCH_FILE}"
+        echo -e "${RED}ERROR: No s'ha trobat ${START_BATCH_FILE}"
         exit 1
     fi
 
@@ -371,8 +370,6 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --dataset_name "${DATASET_NAME}" \
             --batch_size "${MODEL_BATCH_SIZE}"
 
-        # This is reached only if inference
-        # exits successfully.
         touch "${INFERENCE_CHECKPOINT_1}"
 
         INFERENCE_END=$(date +%s)
@@ -407,9 +404,6 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --dataset_name "${DATASET_NAME}" \
             --batch_size "${MODEL_BATCH_SIZE}"
 
-
-        # This is reached only if inference
-        # exits successfully.
         touch "${INFERENCE_CHECKPOINT_2}"
 
         INFERENCE_END=$(date +%s)

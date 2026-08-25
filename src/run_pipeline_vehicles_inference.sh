@@ -1,6 +1,9 @@
 #!/bin/bash
+#
 # ==============================================================================
-# PIPELINE PER AL PREPROCESSAMENT I LA INFERÈNCIA DE DADES LiDAR PER BLOCS
+# Autor/a:      Mariona Carós (ICGC)
+# Contacte:     mariona.caros@icgc.cat
+# Descripció:   Pipeline d'inferència per al model de vehicles.
 # ==============================================================================
 #
 # DESCRIPCIÓ
@@ -37,7 +40,7 @@
 # fitxers de checkpoint generats després de completar cada etapa.
 #
 # També és possible començar l'execució des d'un fitxer de text concret,
-# evitant processar els lots anteriors.
+# evitant processar els lots anteriors modificant la variable START_BATCH_FILE.
 #
 #
 # CHECKPOINTING / PUNTS DE CONTROL
@@ -132,7 +135,15 @@ MODEL_NAME_2="$(basename "${MODEL_CHECKPOINT_2}" .pth)"
 
 DEVICE="cuda"
 N_WORKERS=2
-MODEL_BATCH_SIZE=32
+MODEL_BATCH_SIZE=64
+
+# Estils de text i colors per al terminal
+NC='\e[0m'               # Reset (Sense color)
+BOLD='\e[1m'             # Negreta
+UNDERLINE='\e[4m'        # Subratllat
+CYAN='\e[36m'            # Cian (Títols)
+YELLOW='\e[33m'          # Groc (Dades)
+RED='\e[31m'             # Vermell (Errors)
 
 
 # ==============================================================================
@@ -143,7 +154,7 @@ TIME_LOG="${CHECKPOINT_DIR}/pipeline_vehicles_times.csv"
 
 # Crear el fitxer amb la capçalera si encara no existeix
 if [ ! -f "${TIME_LOG}" ]; then
-    echo "batch,preprocess_time_min,inference_time_min" > "${TIME_LOG}"
+    echo "batch,preprocess_time_min,inference_time_min,model" > "${TIME_LOG}"
 fi
 
 # ==============================================================================
@@ -163,19 +174,19 @@ check_disk_space() {
     AVAILABLE_GB=$(df -BG "${OUT_PATH}" | awk 'NR==2 {gsub("G","",$4); print $4}')
 
     echo ""
-    echo "----------------------------------------------"
-    echo "Comprovacio d'espai lliure al disc: ${AVAILABLE_GB} GB"
+    echo -e "----------------------------------------------"
+    echo -e "Comprovacio d'espai lliure al disc: ${YELLOW}${AVAILABLE_GB} GB"
 
     # Aturar si l'espai és críticament baix
     if [ "${AVAILABLE_GB}" -lt "${CRITICAL_SPACE_GB}" ]; then
 
         echo ""
-        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo -e "${RED}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
         echo "ERROR: ESPAI INSUFICIENT AL DISC"
         echo "Espai lliure: ${AVAILABLE_GB} GB"
         echo "Llindar crític: ${CRITICAL_SPACE_GB} GB"
         echo "Pipeline aturat."
-        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo -e "${RED}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
         echo ""
 
         exit 1
@@ -184,16 +195,16 @@ check_disk_space() {
     elif [ "${AVAILABLE_GB}" -lt "${WARNING_SPACE_GB}" ]; then
 
         echo ""
-        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo -e "${YELLOW}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
         echo "AVÍS: QUEDA POC ESPAI AL DISC"
         echo "Espai lliure: ${AVAILABLE_GB} GB"
         echo "Llindar d'avís: ${WARNING_SPACE_GB} GB"
-        echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        echo -e "${YELLOW}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
         echo ""
 
     else
 
-        echo "Espai disponible suficient."
+        echo -e "${YELLOW}Espai disponible suficient.${NC}"
 
     fi
 }
@@ -215,16 +226,26 @@ mapfile -t BATCH_FILES < <(find "${LISTS_DIR}" -maxdepth 1 -name "*.txt" | sort)
 
 N_BATCHES=${#BATCH_FILES[@]}
 
-echo ""
-echo "**********************************************************************"
-echo " INICIANT INFERÈNCIA DEL MODEL DE VEHICLES"
-echo "**********************************************************************"
+# --- 1. CAPÇALERA D'INICI ---
+echo -e "\n${CYAN}**********************************************************************${NC}"
+echo -e "${BOLD}  INICIANT INFERÈNCIA DEL MODEL DE VEHICLES${NC}"
+echo -e "${CYAN}**********************************************************************${NC}"
 sleep 1
 echo ""
-echo "Directori d'entrada   : ${IN_PATH}"
-echo "Nombre de lots        : ${N_BATCHES}"
-echo "Model 01              : ${MODEL_NAME_1}"
-echo "Model 02              : ${MODEL_NAME_2}"
+
+# --- 2. INFORMACIÓ DE L'AUTOR/A ---
+echo -e "${CYAN}Script desenvolupat per : Mariona Carós${NC}"
+echo -e "${CYAN}Per reportar errors     :${UNDERLINE}mariona.caros@icgc.cat${NC}"
+echo -e "${CYAN}----------------------------------------------------------------------${NC}"
+
+# --- 3. VARIABLES D'ENTORN ---
+echo ""
+echo -e "${BOLD}Configuració de l'entorn:${NC}"
+
+echo -e "  Directori d'entrada   : ${YELLOW}${IN_PATH}${NC}"
+echo -e "  Nombre de lots        : ${YELLOW}${N_BATCHES:-[No definit]}${NC}"
+echo -e "  Model 01              : ${YELLOW}${MODEL_NAME_1:-[No definit]}${NC}"
+echo -e "  Model 02              : ${YELLOW}${MODEL_NAME_2:-[No definit]}${NC}"
 
 #############################################
 # MAIN PIPELINE
@@ -248,7 +269,7 @@ if [ -n "${START_BATCH_FILE}" ]; then
     done
 
     if [ "$FOUND" = false ]; then
-        echo "ERROR: No s'ha trobat ${START_BATCH_FILE}"
+        echo -e "${RED}ERROR: No s'ha trobat ${START_BATCH_FILE}${NC}"
         exit 1
     fi
 
@@ -277,12 +298,12 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     check_disk_space
 
-    echo ""
-    echo "=============================================="
-    echo " PREPROCESSAT EN 25x25m DE LOT ${BATCH_ID} / ${N_BATCHES}"
-    echo "=============================================="
-    echo "Fitxer de blocs   : $(basename "${FILE_LIST}")"
-    echo "Output            : ${BATCH_OUT_PATH}"
+   echo ""
+    echo -e "${CYAN}==============================================${NC}"
+    echo -e " PREPROCESSAT EN 25x25m DE LOT ${BATCH_ID} / ${N_BATCHES}${NC}"
+    echo -e "${CYAN}==============================================${NC}"
+    echo -e " Fitxer de blocs   : $(basename "${FILE_LIST}")"
+    echo -e " Output            : ${BATCH_OUT_PATH}"
     echo ""
 
 
@@ -326,10 +347,9 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     #########################################
     # INFERENCE
     #########################################
-    # echo ""
-    # echo "=============================================="
-    # echo " INFERÈNCIA DE CLASSES DE LOT ${BATCH_ID} / ${N_BATCHES}"
-    # echo "=============================================="
+    # echo -e "${CYAN}==============================================${NC}"
+    # echo -e " INFERÈNCIA DE CLASSES DE LOT ${BATCH_ID} / ${N_BATCHES}${NC}"
+    # echo -e "${CYAN}==============================================${NC}"
 
     # INFERENCE_START=$(date +%s)
 
@@ -351,8 +371,6 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     #         --dataset_name "${DATASET_NAME}" \
     #         --batch_size "${MODEL_BATCH_SIZE}"
 
-    #     # This is reached only if inference
-    #     # exits successfully.
     #     touch "${INFERENCE_CHECKPOINT_1}"
 
     #     INFERENCE_END=$(date +%s)
@@ -361,6 +379,9 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
                 
     #     echo ""
     #     echo "*** Inferència model 01 ${MODEL_NAME_1} del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+        
+    #     # GUARDAR TEMPS DEL LOT
+    #     echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_1}" >> "${TIME_LOG}"
     # fi
 
     # ################################ INFERÈNCIA AMB MODEL 02 #################################################
@@ -372,6 +393,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     # else
 
+    #     INFERENCE_START=$(date +%s)
+
     #     "${PYTHON}" "${INFERENCE_SCRIPT}" \
     #         --in_path "${BATCH_OUT_PATH}" \
     #         --output_dir "${PREDICTION_PATH}/${MODEL_NAME_2}/batch_${BATCH_ID}"\
@@ -379,12 +402,9 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     #         --device "${DEVICE}" \
     #         --n_workers "${N_WORKERS}" \
     #         --n_sampled_p "${N_POINTS}" \
-    #         --dataset_name "${DATASET_NAME}"
+    #         --dataset_name "${DATASET_NAME}" \
     #         --batch_size "${MODEL_BATCH_SIZE}"
 
-
-    #     # This is reached only if inference
-    #     # exits successfully.
     #     touch "${INFERENCE_CHECKPOINT_2}"
 
     #     INFERENCE_END=$(date +%s)
@@ -392,7 +412,10 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     #     INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
     #     echo ""
-    #     echo "*** Inferència model 02 ${MODEL_NAME_2} del lot ${BATCH_ID} finalitzada. Temps dels 2 models: ${INFERENCE_TIME_MIN} min ***"
+    #     echo "*** Inferència model 02 ${MODEL_NAME_2} del lot ${BATCH_ID} finalitzada. Temps model 02: ${INFERENCE_TIME_MIN} min ***"
+        
+    #     # GUARDAR TEMPS DEL LOT
+    #     echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_2}" >> "${TIME_LOG}"
     # fi
 
     #########################################

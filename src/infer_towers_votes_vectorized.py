@@ -85,7 +85,7 @@ def test(output_dir,
     obj_tile = np.empty((0, N_CLASSES - 1), dtype=np.float64)
 
     with torch.no_grad():  # Globally disable gradient computation
-        for i, data in enumerate(progressbar(test_dataloader)):
+        for i, data in enumerate(test_dataloader):
             
             pointcloud, labels_ini, file_name, ids, n_o_points, xyz = data
             
@@ -413,7 +413,7 @@ if __name__ == '__main__':
                 writer.writerow(['tile', 'time', 'points_tower', 'points_lines', 'points_windturbines', 'num_towers_detected', 'num_lines_detected', 'num_windturbines_detected'])
 
     for i, tile in enumerate(tiles):
-        print(f'--------- TILE: {tile} --------- ')  
+        # print(f'--------- TILE: {tile} --------- ')  
         prev_time = time.time()
         found_obj = False
         test_files = glob.glob(os.path.join(in_path, '*' + tile + '*.pt'))
@@ -436,7 +436,8 @@ if __name__ == '__main__':
             found_obj=True
 
         # tile name, time, len(test_files), counts uncertain, sure_pc, no_voting_4k, found_obj
-        print(f"{tile} {i}/{n_tiles}, proc. time: {round((time.time() - prev_time) / 60, 3)}, num. test files: {len(test_files)}, {counts['uncertain']}, {counts['sure_pc']}, {counts['no_voting']}, found obj: {found_obj}")
+        if found_obj:
+            print(f"{tile} {i}/{n_tiles}, proc. time: {round((time.time() - prev_time) / 60, 3)}, num. test files: {len(test_files)}, {counts['uncertain']}, {counts['sure_pc']}, {counts['no_voting']}, found obj: {found_obj}")
 
         if found_obj:
             # store csv with tile name, time, num. points
