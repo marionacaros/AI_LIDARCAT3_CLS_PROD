@@ -419,15 +419,15 @@ def load_model(model_checkpoint, n_classes,  n_feat=7, device='cuda', return_nam
     learning_rate = checkpoint['lr']
     number_of_points = checkpoint['number_of_points']
     epochs = checkpoint['epoch']
-    logging.info('---------- Checkpoint loaded ----------')
+    print('---------- Checkpoint loaded ----------')
 
     model_name = model_checkpoint.split('/')[-1].split('.')[0].split(':')[0]
-    logging.info(f'Model name: {model_name} ')
-    logging.info(f"Weights: {weights.cpu().numpy()}")
-    logging.info(f"Batch size: {batch_size}")
-    logging.info(f"Learning rate: {learning_rate}")
-    logging.info(f"Number of points: {number_of_points}")
-    logging.info(f'Model trained for {epochs} epochs')
+    print(f' Model name: {model_name} ')
+    print(f" Weights: {weights.cpu().numpy()}")
+    print(f" Batch size: {batch_size}")
+    print(f" Learning rate: {learning_rate}")
+    print(f" Number of points: {number_of_points}")
+    print(f' Model trained for {epochs} epochs')
 
     # table = PrettyTable(["Modules", "Parameters"])
     # total_params = 0
@@ -439,7 +439,7 @@ def load_model(model_checkpoint, n_classes,  n_feat=7, device='cuda', return_nam
     #     total_params += params
     # # print(table)
     # logging.info(f"Total Trainable Params: {total_params}")
-    logging.info('----------------------------------------')
+    print('----------------------------------------')
 
     if return_name == True:
         return model, model_name
