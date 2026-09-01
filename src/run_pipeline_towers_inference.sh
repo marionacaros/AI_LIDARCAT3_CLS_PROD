@@ -101,7 +101,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE=""
+START_BATCH_FILE="blocs_per_inferir_05.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
 
@@ -273,7 +273,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     FILE_LIST="${BATCH_FILES[$i]}"
 
     BATCH_ID=$((i+1))
-    BATCH_OUT_PATH="${OUT_PATH}/batch_${BATCH_ID}"
+    BATCH_OUT_PATH="${OUT_PATH}/INFER_Lv3_80x80_s14_p8k_f64-batch_${BATCH_ID}"
 
     PREPROCESS_TIME_SEC=0
     PREPROCESS_TIME_MIN="0.00"
@@ -282,6 +282,14 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_preprocess.done"
     INFERENCE_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_inference.done"
+
+    TILE_INDEX=0
+
+    # if [ "${BATCH_ID}" -eq 5 ]; then
+    #     TILE_INDEX=1300
+    # else
+    #     TILE_INDEX=0
+    # fi
 
     #########################################
     # COMPROVAR ESPAI ABANS DEL PREPROCESSAMENT
@@ -303,38 +311,38 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     
     PREPROCESS_START=$(date +%s)
 
-    if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
+    # if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
 
-        echo ""
-        echo "*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***"
+    #     echo ""
+    #     echo "*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***"
 
-    else
+    # else
 
-        mkdir -p "${BATCH_OUT_PATH}"
+    #     mkdir -p "${BATCH_OUT_PATH}"
 
-        "${PYTHON}" "${PREPROCESS_SCRIPT}" \
-            --in_path "${IN_PATH}" \
-            --out_path "${BATCH_OUT_PATH}" \
-            --dataset_name "${DATASET_NAME}" \
-            --n_points "${N_POINTS}" \
-            --w_size "${W_SIZE}" \
-            --stride "${STRIDE}" \
-            --cpus "${CPUS}" \
-            --max_n_pts "${MAX_N_PTS}" \
-            --file_list "${FILE_LIST}" \
-            --store_double
+    #     "${PYTHON}" "${PREPROCESS_SCRIPT}" \
+    #         --in_path "${IN_PATH}" \
+    #         --out_path "${BATCH_OUT_PATH}" \
+    #         --dataset_name "${DATASET_NAME}" \
+    #         --n_points "${N_POINTS}" \
+    #         --w_size "${W_SIZE}" \
+    #         --stride "${STRIDE}" \
+    #         --cpus "${CPUS}" \
+    #         --max_n_pts "${MAX_N_PTS}" \
+    #         --file_list "${FILE_LIST}" \
+    #         --store_double
 
-        # This is reached only if preprocessing exits successfully.
-        touch "${PREPROCESS_CHECKPOINT}"
+    #     # This is reached only if preprocessing exits successfully.
+    #     touch "${PREPROCESS_CHECKPOINT}"
 
-        PREPROCESS_END=$(date +%s)
-        PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
-        PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
+    #     PREPROCESS_END=$(date +%s)
+    #     PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
+    #     PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
         
-        echo ""
-        echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
+    #     echo ""
+    #     echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
 
-    fi
+    # fi
 
     #########################################
     # INFERENCE
@@ -353,6 +361,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     else
 
+
+
         "${PYTHON}" "${INFERENCE_SCRIPT}" \
             --in_path "${BATCH_OUT_PATH}" \
             --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\
@@ -360,7 +370,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --device "${DEVICE}" \
             --n_workers "${N_WORKERS}" \
             --n_sampled_p "${N_POINTS}" \
-            --dataset_name "${DATASET_NAME}"
+            --dataset_name "${DATASET_NAME}"\
+            --start_tile_index "${TILE_INDEX}" \
 
         touch "${INFERENCE_CHECKPOINT}"
 
@@ -382,7 +393,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     # GUARDAR TEMPS DEL LOT
     #########################################
 
-    echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN}" >> "${TIME_LOG}"
+    # echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN}" >> "${TIME_LOG}"
 
     echo ""
     echo "=============================================="

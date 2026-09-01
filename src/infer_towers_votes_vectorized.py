@@ -360,6 +360,8 @@ if __name__ == '__main__':
     
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
     parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-EBRE', help='name of the dataset')
+    parser.add_argument('--start_tile_index', type=int, default=0,
+                        help='index of the first tile to process in the sorted tile list (useful to resume inference)')
 
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
@@ -399,8 +401,16 @@ if __name__ == '__main__':
 
     tiles.sort()
 
-    n_tiles=len(tiles)
-    logging.info(f"Number of tiles after filtering: {n_tiles}")
+    if args.start_tile_index < 0:
+        raise ValueError("--start_tile_index must be >= 0")
+    if args.start_tile_index >= len(tiles):
+        logging.warning(f"Starting tile index {args.start_tile_index} is out of range for {len(tiles)} tiles. No inference will run.")
+        raise SystemExit(0)
+
+    tiles = tiles[args.start_tile_index:]
+    n_tiles = len(tiles)
+    logging.info(f"Starting inference from tile index: {args.start_tile_index}")
+    logging.info(f"Number of tiles after filtering and offset: {n_tiles}")
 
     # Initialize empty arrays
     preds_arr = np.empty(0, dtype=int)
