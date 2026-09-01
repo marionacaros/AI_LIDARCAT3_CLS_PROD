@@ -102,7 +102,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_02.txt"
+START_BATCH_FILE="blocs_per_inferir_05.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python"
 
@@ -134,8 +134,8 @@ MODEL_CHECKPOINT_2="src/checkpoints/best_vehicles/0607-0940znorm_e230.pth"
 MODEL_NAME_2="$(basename "${MODEL_CHECKPOINT_2}" .pth)"
 
 DEVICE="cuda"
-N_WORKERS=4
-MODEL_BATCH_SIZE=80
+N_WORKERS=8
+MODEL_BATCH_SIZE=32
 
 # Estils de text i colors per al terminal
 NC='\e[0m'               # Reset (Sense color)
@@ -235,7 +235,7 @@ sleep 1
 
 # --- 2. INFORMACIÓ DE L'AUTOR/A ---
 echo -e "\n${CYAN}Script desenvolupat per : Mariona Carós${NC}"
-echo -e "${CYAN}Per reportar errors     :${UNDERLINE}mariona.caros@icgc.cat${NC}"
+echo -e "${CYAN}Per reportar errors     : ${UNDERLINE}mariona.caros@icgc.cat${NC}"
 echo -e "${CYAN}----------------------------------------------------------------------${NC}"
 
 # --- 3. VARIABLES D'ENTORN ---
@@ -243,9 +243,14 @@ echo ""
 echo -e "${BOLD}Configuració de l'entorn:${NC}"
 
 echo -e "  Directori d'entrada   : ${YELLOW}${IN_PATH}${NC}"
+echo -e "  Directori de proc.    : ${YELLOW}${OUT_PATH}${NC}"
+echo -e "  Directori de prediccions  : ${YELLOW}${PREDICTION_PATH}${NC}"
 echo -e "  Nombre de lots        : ${YELLOW}${N_BATCHES:-[No definit]}${NC}"
 echo -e "  Model 01              : ${YELLOW}${MODEL_NAME_1:-[No definit]}${NC}"
 echo -e "  Model 02              : ${YELLOW}${MODEL_NAME_2:-[No definit]}${NC}"
+echo -e "  Num. CPUS: ${YELLOW}${CPUS}${NC}"
+echo -e "  Num. workers: ${YELLOW}${N_WORKERS}${NC}"
+echo -e "  Batch size: ${YELLOW}${MODEL_BATCH_SIZE}${NC}"
 
 #############################################
 # MAIN PIPELINE

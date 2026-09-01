@@ -134,7 +134,7 @@ def rm_vehicles_above_threshold(preds, pc, threshold=4.,feat_is_bridge=6, max_ha
         
         preds[vehicle_mask & high_hag_mask] = 4
         if (vehicle_mask & high_hag_mask).any():
-            print(f"\nRelabeled {torch.sum(vehicle_mask & high_hag_mask).item()} vehicle predictions to Altres due to HAG > {threshold:.2f}m")
+            logging.info(f"\nRelabeled {torch.sum(vehicle_mask & high_hag_mask).item()} vehicle predictions to Altres due to HAG > {threshold:.2f}m")
 
     return preds
 
