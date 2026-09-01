@@ -102,7 +102,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_02.txt"
+START_BATCH_FILE="blocs_per_inferir_04.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python"
 
@@ -135,7 +135,7 @@ MODEL_NAME_2="$(basename "${MODEL_CHECKPOINT_2}" .pth)"
 
 DEVICE="cuda"
 N_WORKERS=4
-MODEL_BATCH_SIZE=80
+MODEL_BATCH_SIZE=32
 
 # Estils de text i colors per al terminal
 NC='\e[0m'               # Reset (Sense color)
@@ -315,7 +315,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     # if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
 
     #     echo ""
-    #     echo "*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***"
+    #     echo  -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***"
 
     # else
 
@@ -339,7 +339,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     #     PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
         
     #     echo ""
-    #     echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
+    #     echo  -e "${YELLOW}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
 
     # fi
 
@@ -355,7 +355,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     if [ -f "${INFERENCE_CHECKPOINT_1}" ]; then
 
         echo ""
-        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 01 ${MODEL_NAME_1}.***"
+        echo -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 01 ${MODEL_NAME_1}.***${NC}"
+
         echo ""
     
     else
@@ -377,7 +378,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
         echo ""
-        echo "*** Inferència model 01 ${MODEL_NAME_1} del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+        echo -e "${YELLOW}*** Inferència model 01 ${MODEL_NAME_1} del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
         
         # GUARDAR TEMPS DEL LOT
         echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_1}" >> "${TIME_LOG}"
@@ -388,8 +389,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     if [ -f "${INFERENCE_CHECKPOINT_2}" ]; then
 
         echo ""
-        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 02 ${MODEL_NAME_2}.***"
-
+        echo -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 02 ${MODEL_NAME_2}.***${NC}"
     else
 
         INFERENCE_START=$(date +%s)
@@ -411,10 +411,10 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
         echo ""
-        echo "*** Inferència model 02 ${MODEL_NAME_2} del lot ${BATCH_ID} finalitzada. Temps model 02: ${INFERENCE_TIME_MIN} min ***"
+        echo  -e "${YELLOW}*** Inferència model 02 ${MODEL_NAME_2} del lot ${BATCH_ID} finalitzada. Temps model 02: ${INFERENCE_TIME_MIN} min ***"
         
         # GUARDAR TEMPS DEL LOT
-        echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_2}" >> "${TIME_LOG}"
+        echo  "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_2}" >> "${TIME_LOG}"
     fi
 
     #########################################
