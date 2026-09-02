@@ -102,7 +102,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_04.txt"
+START_BATCH_FILE="blocs_per_inferir_05.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python"
 
@@ -114,7 +114,8 @@ IN_PATH="/mnt/lidar_BK/LAZ_L3v1_Backup"
 
 LISTS_DIR="doc_txt/llistes_inferencia"
 
-OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_25x25_s5_filtratUrba30m_f64"
+# OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_25x25_s5_filtratUrba30m_f64"
+OUT_PATH="/dades/LIDAR/INFER_Lv3_25x25_s5_filtratUrba30m_f64" # TODO MODIFICAR A LA RUTA CORRECTA DE PREPROCESSAT
 
 PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/vehicles"
 
@@ -134,8 +135,8 @@ MODEL_CHECKPOINT_2="src/checkpoints/best_vehicles/0607-0940znorm_e230.pth"
 MODEL_NAME_2="$(basename "${MODEL_CHECKPOINT_2}" .pth)"
 
 DEVICE="cuda"
-N_WORKERS=4
-MODEL_BATCH_SIZE=32
+N_WORKERS=8
+MODEL_BATCH_SIZE=64
 
 # Estils de text i colors per al terminal
 NC='\e[0m'               # Reset (Sense color)

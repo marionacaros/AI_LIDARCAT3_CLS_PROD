@@ -103,10 +103,11 @@ def apply_ground_postprocess(preds, pc, feature_index=8, ground_class=0):
         Tensor with ground-enforced predictions.
     """
     is_ground = pc[:, feature_index, :] > 0.5
-    preds = preds.clone()
+    # preds = preds.clone()
 
     if preds.dim() == 1:
-        preds[is_ground.reshape(-1)] = ground_class
+        # preds[is_ground.reshape(-1)] = ground_class
+        preds[is_ground.view(-1)] = ground_class
     elif preds.dim() == 2:
         preds[is_ground] = ground_class
     else:
@@ -119,23 +120,29 @@ def rm_vehicles_above_threshold(preds, pc, threshold=4.,feat_is_bridge=6, max_ha
     """Relabel vehicle predictions as Altres when the raw HAG feature exceeds a threshold.
     0.1 corresponds to 5m in the original scale normalized by max height = 50m."""
 
-    # print(f"Applying post-processing to remove vehicle predictions above HAG threshold of {threshold} (original HAG > {threshold*50:.2f}m)")
-
-    # if its not a bridge
-    if not pc[:,feat_is_bridge].any().item():  # feature is_bridge
-
-        log_hag = pc[:, 2, :] # feature log(HAG)
-        alpha=20
-        denom = math.log1p(alpha)
-        original_hag = (torch.expm1(log_hag * denom) / alpha) * max_hag
-
-        vehicle_mask = preds == 1
-        high_hag_mask = original_hag > threshold
-        
-        preds[vehicle_mask & high_hag_mask] = 4
-        if (vehicle_mask & high_hag_mask).any():
-            print(f"\nRelabeled {torch.sum(vehicle_mask & high_hag_mask).item()} vehicle predictions to Altres due to HAG > {threshold:.2f}m")
-
+    # 1. Check if each individual point cloud contains a bridge.
+    # pc[:, feat_is_bridge, :] shape is [B, N]. 
+    # .any(dim=1, keepdim=True) checks across the N points, resulting in shape [B, 1]
+    has_bridge = (pc[:, feat_is_bridge, :] > 0.5).any(dim=1, keepdim=True)
+    
+    # Invert it so True means "this cloud does NOT have a bridge"
+    is_not_bridge_cloud = ~has_bridge 
+    
+    # 2. Calculate HAG
+    log_hag = pc[:, 2, :]
+    alpha = 20.0
+    denom = math.log1p(alpha)  
+    original_hag = (torch.expm1(log_hag * denom) / alpha) * max_hag
+    
+    # 3. Create masks
+    vehicle_mask = (preds == 1)
+    high_hag_mask = (original_hag > threshold)
+    
+    # 4. Combine: Must be a vehicle AND high HAG AND belong to a cloud with NO bridges
+    replace_mask = vehicle_mask & high_hag_mask & is_not_bridge_cloud
+    
+    preds[replace_mask] = 4
+    
     return preds
 
 
@@ -161,15 +168,19 @@ def rm_small_vehicle_preds(preds_batch, vehicle_class=1, other_class=4,
     Returns:
         torch.Tensor: Modified `preds_batch` with the same shape as the input.
     """
-    vehicle_counts = (preds_batch == vehicle_class).sum(dim=1)
+    # Count vehicles per batch item. 
+    # keepdim=True makes it [B, 1] so it broadcasts cleanly against [B, N]
+    vehicle_counts = (preds_batch == vehicle_class).sum(dim=1, keepdim=True)
+    
+    # Mask of entire point clouds that don't meet the threshold
     sparse_vehicle_mask = vehicle_counts < min_vehicle_points
-    if sparse_vehicle_mask.any():
-        preds_batch[sparse_vehicle_mask] = torch.where(
-            preds_batch[sparse_vehicle_mask] == vehicle_class,
-            torch.full_like(preds_batch[sparse_vehicle_mask], other_class),
-            preds_batch[sparse_vehicle_mask],
-        )
-
+    
+    # Combine: Point is a vehicle AND belongs to a point cloud with too few vehicles
+    demote_mask = (preds_batch == vehicle_class) & sparse_vehicle_mask
+    
+    # Apply replacement entirely on GPU without Python if-statements
+    preds_batch[demote_mask] = other_class
+    
     return preds_batch
 
 
