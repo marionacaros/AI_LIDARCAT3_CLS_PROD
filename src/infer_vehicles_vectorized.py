@@ -68,7 +68,7 @@ def infer(
             
             file_name = file_name[0].split('/')[-1].split('.')[0]
 
-            pc = pointcloud.to(device) # we leave z out
+            pc = pointcloud.to(device, non_blocking=True) # we leave z out
             pc = pc.transpose(2, 1) # [batch, 4096, 11] -> [batch, 11, 4096]
             
             # get logits from model
@@ -92,32 +92,36 @@ def infer(
             # count points per class in each sub-tile
             points_per_class = preds_1hot.sum(dim=1)
 
-            ids_flat = ids.to(torch.int64).view(-1).cpu().numpy()
-            preds_flat = preds.view(-1).cpu().numpy()
+            # Move to CPU but DO NOT convert to numpy yet
+            ids_flat = ids.to(torch.int64).view(-1).cpu()
+            preds_flat = preds.view(-1).cpu()
+            
             if torch.is_tensor(xyz):
-                xyz_flat = xyz.view(-1, xyz.shape[-1]).cpu().numpy()
+                # Slice [:, :3] BEFORE moving to CPU to save PCIe bandwidth
+                xyz_flat = xyz.view(-1, xyz.shape[-1])[:, :3].cpu()
             else:
-                xyz_flat = xyz.reshape(-1, xyz.shape[-1])
+                # If xyz is already a numpy array from the dataloader
+                xyz_flat = torch.tensor(xyz.reshape(-1, xyz.shape[-1])[:, :3])
 
             ids_all.append(ids_flat)
             preds_all.append(preds_flat)
-            xyz_all.append(xyz_flat[:, :3])
+            xyz_all.append(xyz_flat)
 
 
             #TODO If no target object is found in any sample of batch skip
             # if points_per_class[1] < MIN_PTS_OBJ and points_per_class[2] < MIN_PTS_OBJ and points_per_class[4] < MIN_PTS_OBJ:
                 # continue
 
-            del preds, pc
-            torch.cuda.empty_cache()
+            # del preds, pc
 
             # add objects to counters
             counts['vehicles'] += (points_per_class[:, 1] > MIN_PTS_VEHICLE).sum().item()
 
     if ids_all:
-        ids_all = np.concatenate(ids_all)
-        preds_all = np.concatenate(preds_all)
-        xyz_all = np.concatenate(xyz_all, axis=0)
+        # Concatenate using PyTorch, then convert to numpy ONCE at the very end
+        ids_all = torch.cat(ids_all).numpy()
+        preds_all = torch.cat(preds_all).numpy()
+        xyz_all = torch.cat(xyz_all, dim=0).numpy()
 
         unique_ids, inverse = np.unique(ids_all, return_inverse=True)
         first_occurrence = np.unique(ids_all, return_index=True)[1]
