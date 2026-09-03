@@ -101,7 +101,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_05.txt"
+START_BATCH_FILE="blocs_per_inferir_06.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
 
@@ -393,7 +393,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     # GUARDAR TEMPS DEL LOT
     #########################################
 
-    # echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN}" >> "${TIME_LOG}"
+    echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN}" >> "${TIME_LOG}"
 
     echo ""
     echo "=============================================="
