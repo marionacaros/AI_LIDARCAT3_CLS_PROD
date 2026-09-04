@@ -435,8 +435,8 @@ def load_model(model_checkpoint, n_classes,  n_feat=7, device='cuda', return_nam
     model_name = model_checkpoint.split('/')[-1].split('.')[0].split(':')[0]
     print(f' Model name: {model_name} ')
     print(f" Weights: {weights.cpu().numpy()}")
-    print(f" Batch size: {batch_size}")
-    print(f" Learning rate: {learning_rate}")
+    # print(f" Batch size: {batch_size}")
+    # print(f" Learning rate: {learning_rate}")
     print(f" Number of points: {number_of_points}")
     print(f' Model trained for {epochs} epochs')
 
@@ -942,37 +942,22 @@ def get_sampled_sequence(pc, ids, n_points):
     :return: Sampled sequences pc tensor, ids and indices
     """
 
-    # Shuffle
-    indices = torch.randperm(pc.shape[0])
+    if pc.shape[0] == 0:
+        raise ValueError("Cannot sample an empty point cloud")
 
-    dims = pc.shape[1]
+    indices = torch.randperm(pc.shape[0], device=pc.device)
     pc = pc[indices]
     ids = ids[indices]
 
-    # Get needed points for sampling 
-    if pc.shape[0] > n_points and  pc.shape[0] % n_points !=0:
-        remain = n_points - (pc.shape[0] % n_points)
-        pc_out = torch.cat((pc, pc[:remain, :]), dim=0)
-        ids = torch.cat((ids, ids[:remain]), dim=0)
-    elif pc.shape[0] < n_points:
-        points_needed = n_points - pc.shape[0]
-        # duplicate points 
-        rdm_list = np.random.randint(0, pc.shape[0], points_needed)
-        extra_points = pc[rdm_list, :]
-        pc_out = torch.cat([pc, extra_points], dim=0)
-        ids = torch.cat((ids, ids[rdm_list]), dim=0)
-    else:
-        pc_out=pc
+    pad_points = (-pc.shape[0]) % n_points
+    if pad_points > 0:
+        pad_indices = torch.randint(0, pc.shape[0], (pad_points,), device=pc.device)
+        pc = torch.cat((pc, pc[pad_indices]), dim=0)
+        ids = torch.cat((ids, ids[pad_indices]), dim=0)
+        indices = torch.cat((indices, indices[pad_indices]), dim=0)
 
-    try:
-        # Add dimension with sequence
-        pc_out = torch.unsqueeze(pc_out, dim=0)
-        pc_out = pc_out.view(-1, n_points, dims)
-        
-    except Exception as e:
-        print(f"Error during reshaping: {e}")
-        print(f"Shape pc: {pc.shape}")
-        print(f"Shape pc out: {pc_out.shape}")
+    dims = pc.shape[1]
+    pc_out = pc.view(-1, n_points, dims)
 
     return pc_out, ids, indices
 

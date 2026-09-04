@@ -361,8 +361,6 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     else
 
-
-
         "${PYTHON}" "${INFERENCE_SCRIPT}" \
             --in_path "${BATCH_OUT_PATH}" \
             --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\

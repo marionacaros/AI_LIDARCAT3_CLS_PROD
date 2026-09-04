@@ -50,6 +50,14 @@ class vehiclesDataset(data.Dataset):
     def __len__(self):
         return len(self.paths_files)
 
+    def _raise_if_empty(self, pc, point_file):
+        if pc.shape[0] == 0:
+            raise ValueError(f"EMPTY POINT CLOUD AFTER FILTERS: {point_file}")
+
+    def _raise_if_empty(self, pc, point_file):
+        if pc.shape[0] == 0:
+            raise ValueError(f"EMPTY POINT CLOUD AFTER FILTERS: {point_file}")
+
     def __getitem__(self, index):
         """
         :param index: index of the file
@@ -57,21 +65,26 @@ class vehiclesDataset(data.Dataset):
         :return: pc: [n_points, 5], labels, filename
             out dims: x, y, log(HAG), I, NDVI, is_ground, is_bridge, z 
         """
-        filename = self.paths_files[index]
-        pc, _, _ = self.prepare_data(filename)
+        try:
+            filename = self.paths_files[index]
+            pc, _, _ = self.prepare_data(filename)
 
-        default_class = 4 # classe Altres
+            default_class = 4 # classe Altres
 
-        # get labels depending on task
-        labels = self.get_labels_segmen(pc, default_class=default_class)
-        
-        if self.use_z: # out dims: x, y, log(HAG), I, NDVI, is_ground, is_bridge, z [4096, 8]
-            pc = torch.cat((pc[:, :2], pc[:, 10:11],  pc[:, 4:6], pc[:, 8:10], pc[:, 2:3]), dim=1)  
-        else:
-            # feat 4  out dims: x, y, log(HAG), I, NDVI, is_ground, is_bridge
-            pc = torch.cat((pc[:, :2], pc[:, 10:11],  pc[:, 4:5], pc[:, 5:6], pc[:, 8:9]), dim=1)
+            # get labels depending on task
+            labels = self.get_labels_segmen(pc, default_class=default_class)
 
-        return pc, labels, filename
+            if self.use_z: # out dims: x, y, log(HAG), I, NDVI, is_ground, is_bridge, z [4096, 8]
+                pc = torch.cat((pc[:, :2], pc[:, 10:11],  pc[:, 4:6], pc[:, 8:10], pc[:, 2:3]), dim=1)
+            else:
+                # feat 4  out dims: x, y, log(HAG), I, NDVI, is_ground, is_bridge
+                pc = torch.cat((pc[:, :2], pc[:, 10:11],  pc[:, 4:5], pc[:, 5:6], pc[:, 8:9]), dim=1)
+
+            self._raise_if_empty(pc, filename)
+            return pc, labels, filename
+        except Exception as error:
+            print(f"ERROR LLEGINT TILE {self.paths_files[index]}: {error}".upper(), flush=True)
+            return self.__getitem__((index + 1) % len(self.paths_files))
 
 
     def prepare_data(self,
@@ -126,6 +139,7 @@ class vehiclesDataset(data.Dataset):
         if not train:
             xyz_raw = xyz_raw[mask]
             ids_raw = ids_raw[mask]
+        self._raise_if_empty(pc, point_file)
 
         # normalize axes between -1 and 1
         pc[:, 0] = 2 * ((pc[:, 0] - pc[:, 0].min()) / (pc[:, 0].max() - pc[:, 0].min())) - 1
@@ -165,6 +179,7 @@ class vehiclesDataset(data.Dataset):
             if 0 < mask.sum() < 10:  
                 pc = pc[~mask]  # Remove these points from the point cloud
                 ground_mask = ground_mask[~mask]
+                self._raise_if_empty(pc, point_file)
 
         # SAMPLING STRATEGY:
         if self.fixed_num_points and pc.shape[0] > sample_pts:
@@ -322,19 +337,29 @@ class vehiclesSamplingDataset(vehiclesDataset):
         xyz: [n_points, 3]
            
         """
-        filename = self.paths_files[index]
+        try:
+            filename = self.paths_files[index]
+            pc, xyz, ids = self.prepare_data(filename, train=False, return_xyz=self.return_xyz)
 
-        pc, xyz, ids = self.prepare_data(filename, train=False, return_xyz=self.return_xyz)
+            default_class = 4
+
+            # get labels depending on num classes and dataset
+            labels = self.get_labels_segmen(pc, default_class=default_class)  # [n_points]
+
+            # out dims: x, y, log(HAG), I, NDVI, is_ground, is_bridge, z [4096, 8]
+            pc = torch.cat((pc[:, :2], pc[:, 10:11],  pc[:, 4:6], pc[:, 8:10], pc[:, 2:3]), dim=1)
+
+            # Forçar tipus de dades pel batch
+            pc = pc.to(torch.float32)
+            labels = labels.to(torch.long)
+            ids = ids.to(torch.long)
+            xyz = xyz.to(torch.float32)
+
+            return pc, labels, filename, ids, xyz
         
-        default_class = 4
-
-        # get labels depending on num classes and dataset
-        labels = self.get_labels_segmen(pc, default_class=default_class)  # [n_points]
-
-        # out dims: x, y, log(HAG), I, NDVI, is_ground, is_bridge, z [4096, 8]
-        pc = torch.cat((pc[:, :2], pc[:, 10:11],  pc[:, 4:6], pc[:, 8:10], pc[:, 2:3]), dim=1)  
-
-        return pc, labels, filename, ids, xyz
+        except Exception as error:
+            print(f"ERROR LLEGINT TILE {self.paths_files[index]}: {error}".upper(), flush=True)
+            return self.__getitem__((index + 1) % len(self.paths_files))
 
 
 
@@ -434,20 +459,24 @@ class CAT3Dataset(data.Dataset):
             out dims: x, y, HAG, I, NDVI, z [n_points, 6]
            
         """
-        filename = self.paths_files[index]
-        pc = self.prepare_data(filename)  
-        labels = self.get_labels_segmen(pc)  # [n_points]
+        try:
+            filename = self.paths_files[index]
+            pc = self.prepare_data(filename)
+            labels = self.get_labels_segmen(pc)  # [n_points]
 
-        # out dims: x, y, HAG, I, NDVI, z [4096, 6]
-        pc = torch.cat((pc[:, :2], pc[:, 6:7],  pc[:, 4:6], pc[:, 2:3]), dim=1)  
-        
-        # Apply rotation transform
-        pc = self.transform(pc)
+            # out dims: x, y, HAG, I, NDVI, z [4096, 6]
+            pc = torch.cat((pc[:, :2], pc[:, 6:7],  pc[:, 4:6], pc[:, 2:3]), dim=1)
 
-        # Guarantee labels are Long tensors for CrossEntropyLoss
-        labels = labels.to(torch.long)
+            # Apply rotation transform
+            pc = self.transform(pc)
 
-        return pc, labels, filename
+            # Guarantee labels are Long tensors for CrossEntropyLoss
+            labels = labels.to(torch.long)
+
+            return pc, labels, filename
+        except Exception as error:
+            print(f"ERROR LLEGINT TILE {self.paths_files[index]}: {error}".upper(), flush=True)
+            return self.__getitem__((index + 1) % len(self.paths_files))
 
     def check_file(self, point_file):
         """
@@ -513,6 +542,7 @@ class CAT3Dataset(data.Dataset):
         # Filter classes
         mask = ~torch.isin(pc[:, 3], torch.tensor(self.remove_classes, device=pc.device))
         pc = pc[mask]
+        self._raise_if_empty(pc, point_file)
         
         if not self.is_train:
             xyz_raw = xyz_raw[mask]
@@ -703,16 +733,19 @@ class CAT3SamplingDataset(CAT3Dataset):
             out dims: x, y, HAG, I, NDVI, z [n_points, 6]
            
         """
-        filename = self.paths_files[index]
+        try:
+            filename = self.paths_files[index]
+            pc, xyz, ids, n_unique_pts = self.prepare_data(filename)
 
-        pc, xyz, ids, n_unique_pts = self.prepare_data(filename)
+            labels = self.get_labels_segmen(pc.view(-1, pc.shape[2]))  # [n_points]
 
-        labels = self.get_labels_segmen(pc.view(-1, pc.shape[2]))  # [n_points]
+            # out dims: x, y, HAG, I, NDVI, z [samples, 4096, 6]
+            pc_out = torch.cat((pc[:, :, :2], pc[:, :, 6:7],  pc[:, :, 4:6], pc[:, :, 2:3]), dim=2)
 
-        # out dims: x, y, HAG, I, NDVI, z [samples, 4096, 6]
-        pc_out = torch.cat((pc[:, :, :2], pc[:, :, 6:7],  pc[:, :, 4:6], pc[:, :, 2:3]), dim=2)  
-        
-        return pc_out, labels, filename, ids, n_unique_pts, xyz
+            return pc_out, labels, filename, ids, n_unique_pts, xyz
+        except Exception as error:
+            print(f"ERROR LLEGINT TILE {self.paths_files[index]}: {error}".upper(), flush=True)
+            return self.__getitem__((index + 1) % len(self.paths_files))
 
 
     def prepare_data(self,
@@ -754,6 +787,7 @@ class CAT3SamplingDataset(CAT3Dataset):
         # Filter classes
         mask = ~torch.isin(pc[:, 3], torch.tensor(self.remove_classes, device=pc.device))
         pc = pc[mask]
+        self._raise_if_empty(pc, point_file)
         
         xyz_raw = xyz_raw[mask]
         ids_raw = ids_raw[mask]
