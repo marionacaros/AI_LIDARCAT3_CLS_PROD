@@ -101,7 +101,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_06.txt"
+START_BATCH_FILE="blocs_per_inferir_10.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
 
@@ -159,8 +159,8 @@ fi
 # Mostrar avís quan quedin menys de 500 GB
 WARNING_SPACE_GB=500
 
-# Aturar el pipeline quan quedin menys de 100 GB
-CRITICAL_SPACE_GB=100
+# Aturar el pipeline quan quedin menys de 200 GB
+CRITICAL_SPACE_GB=200
 
 check_disk_space() {
 
@@ -228,8 +228,7 @@ echo -e "${CYAN}****************************************************************
 sleep 1
 
 # --- 2. INFORMACIÓ DE L'AUTOR/A ---
-echo -e "\n${CYAN}Script desenvolupat per : Mariona Carós${NC}"
-echo -e "${CYAN}Per reportar errors     :${UNDERLINE}mariona.caros@icgc.cat${NC}"
+echo -e "\n${CYAN}Script desenvolupat per Mariona Carós (Juliol 2026)${NC}"
 echo -e "${CYAN}----------------------------------------------------------------------${NC}"
 
 # --- 3. VARIABLES D'ENTORN ---
@@ -311,38 +310,38 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     
     PREPROCESS_START=$(date +%s)
 
-    # if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
+    if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
 
-    #     echo ""
-    #     echo "*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***"
+        echo ""
+        echo "*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***"
 
-    # else
+    else
 
-    #     mkdir -p "${BATCH_OUT_PATH}"
+        mkdir -p "${BATCH_OUT_PATH}"
 
-    #     "${PYTHON}" "${PREPROCESS_SCRIPT}" \
-    #         --in_path "${IN_PATH}" \
-    #         --out_path "${BATCH_OUT_PATH}" \
-    #         --dataset_name "${DATASET_NAME}" \
-    #         --n_points "${N_POINTS}" \
-    #         --w_size "${W_SIZE}" \
-    #         --stride "${STRIDE}" \
-    #         --cpus "${CPUS}" \
-    #         --max_n_pts "${MAX_N_PTS}" \
-    #         --file_list "${FILE_LIST}" \
-    #         --store_double
+        "${PYTHON}" "${PREPROCESS_SCRIPT}" \
+            --in_path "${IN_PATH}" \
+            --out_path "${BATCH_OUT_PATH}" \
+            --dataset_name "${DATASET_NAME}" \
+            --n_points "${N_POINTS}" \
+            --w_size "${W_SIZE}" \
+            --stride "${STRIDE}" \
+            --cpus "${CPUS}" \
+            --max_n_pts "${MAX_N_PTS}" \
+            --file_list "${FILE_LIST}" \
+            --store_double
 
-    #     # This is reached only if preprocessing exits successfully.
-    #     touch "${PREPROCESS_CHECKPOINT}"
+        # This is reached only if preprocessing exits successfully.
+        touch "${PREPROCESS_CHECKPOINT}"
 
-    #     PREPROCESS_END=$(date +%s)
-    #     PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
-    #     PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
+        PREPROCESS_END=$(date +%s)
+        PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
+        PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
         
-    #     echo ""
-    #     echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
+        echo ""
+        echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
 
-    # fi
+    fi
 
     #########################################
     # INFERENCE
@@ -354,34 +353,34 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     INFERENCE_START=$(date +%s)
 
-    if [ -f "${INFERENCE_CHECKPOINT}" ]; then
+    # if [ -f "${INFERENCE_CHECKPOINT}" ]; then
 
-        echo ""
-        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència.***"
+    #     echo ""
+    #     echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència.***"
 
-    else
+    # else
 
-        "${PYTHON}" "${INFERENCE_SCRIPT}" \
-            --in_path "${BATCH_OUT_PATH}" \
-            --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\
-            --model_checkpoint "${MODEL_CHECKPOINT}" \
-            --device "${DEVICE}" \
-            --n_workers "${N_WORKERS}" \
-            --n_sampled_p "${N_POINTS}" \
-            --dataset_name "${DATASET_NAME}"\
-            --start_tile_index "${TILE_INDEX}" \
+    #     "${PYTHON}" "${INFERENCE_SCRIPT}" \
+    #         --in_path "${BATCH_OUT_PATH}" \
+    #         --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\
+    #         --model_checkpoint "${MODEL_CHECKPOINT}" \
+    #         --device "${DEVICE}" \
+    #         --n_workers "${N_WORKERS}" \
+    #         --n_sampled_p "${N_POINTS}" \
+    #         --dataset_name "${DATASET_NAME}"\
+    #         --start_tile_index "${TILE_INDEX}" \
 
-        touch "${INFERENCE_CHECKPOINT}"
+    #     touch "${INFERENCE_CHECKPOINT}"
 
-        INFERENCE_END=$(date +%s)
-        INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-        INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
+    #     INFERENCE_END=$(date +%s)
+    #     INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
+    #     INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
-        echo ""
-        echo "*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+    #     echo ""
+    #     echo "*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
 
 
-    fi
+    # fi
 
     #########################################
     # BATCH COMPLETED
