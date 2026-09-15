@@ -103,11 +103,12 @@ set -euo pipefail
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
 START_BATCH_FILE="blocs_per_inferir_10.txt"
 
-PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
+# PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python" # Torregrossa
+PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python" # Espolla
 
-PREPROCESS_SCRIPT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/proc_towers_no_ground.py"
+PREPROCESS_SCRIPT="src/proc_towers_no_ground.py"
 
-INFERENCE_SCRIPT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/infer_towers_votes_vectorized.py"
+INFERENCE_SCRIPT="src/infer_towers_votes_vectorized.py"
 
 IN_PATH="/mnt/lidar_BK/LAZ_L3v1_Backup"
 
