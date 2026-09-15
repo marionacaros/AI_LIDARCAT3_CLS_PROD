@@ -102,7 +102,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret, Si és buit començarà pel primer.
-START_BATCH_FILE=""
+START_BATCH_FILE="blocs_per_inferir_08.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
 
@@ -352,37 +352,6 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     # echo -e "${CYAN}==============================================${NC}"
 
     # INFERENCE_START=$(date +%s)
-
-    # if [ -f "${INFERENCE_CHECKPOINT_1}" ]; then
-
-    #     echo ""
-    #     echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 01 ${MODEL_NAME_1}.***"
-    #     echo ""
-    
-    # else
-
-    #     "${PYTHON}" "${INFERENCE_SCRIPT}" \
-    #         --in_path "${BATCH_OUT_PATH}" \
-    #         --output_dir "${PREDICTION_PATH}/${MODEL_NAME_1}/batch_${BATCH_ID}"\
-    #         --model_checkpoint "${MODEL_CHECKPOINT_1}" \
-    #         --device "${DEVICE}" \
-    #         --n_workers "${N_WORKERS}" \
-    #         --n_sampled_p "${N_POINTS}" \
-    #         --dataset_name "${DATASET_NAME}" \
-    #         --batch_size "${MODEL_BATCH_SIZE}"
-
-    #     touch "${INFERENCE_CHECKPOINT_1}"
-
-    #     INFERENCE_END=$(date +%s)
-    #     INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-    #     INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
-                
-    #     echo ""
-    #     echo "*** Inferència model 01 ${MODEL_NAME_1} del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
-        
-    #     # GUARDAR TEMPS DEL LOT
-    #     echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_1}" >> "${TIME_LOG}"
-    # fi
 
     # ################################ INFERÈNCIA AMB MODEL 02 #################################################
 
