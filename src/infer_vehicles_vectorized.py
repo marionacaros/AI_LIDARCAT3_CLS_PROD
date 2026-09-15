@@ -22,6 +22,22 @@ import csv
 torch.multiprocessing.set_sharing_strategy('file_system')
 
 
+def get_versioned_output_path(output_dir, base_name):
+    output_path = os.path.join(output_dir, base_name)
+
+    if not os.path.exists(output_path):
+        return output_path
+
+    name, ext = os.path.splitext(base_name)
+    version = 2
+
+    while True:
+        versioned_path = os.path.join(output_dir, f"{name}_v{version}{ext}")
+        if not os.path.exists(versioned_path):
+            return versioned_path
+        version += 1
+
+
 def infer(
          number_of_workers,
          model,
@@ -187,7 +203,9 @@ if __name__ == '__main__':
     parser.add_argument('--HAG_threshold', type=int, default=5, help='threshold for HAG filtering of vehicles')
     parser.add_argument('--las_version', type=str, default='1.4', help='LAS version for output file (1.2 or 1.4)')
     parser.add_argument('--dataset_name', type=str, default='LIDARCAT3-EBRE', help='name of the dataset')
-    
+    parser.add_argument('--start_tile_index', type=int, default=0,
+                        help='index of the first tile to process in the sorted tile list (useful to resume inference)')
+
     args = parser.parse_args()
     logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
                         level=logging.WARNING, datefmt='%Y-%m-%d %H:%M:%S', force=True)
@@ -233,18 +251,29 @@ if __name__ == '__main__':
     # list of tiles
     tiles = list(set([path_f.split('/')[-1].split('_')[-2] for path_f in test_files]))
     tiles.sort()
-    n_tiles=len(tiles)
-    print(f" Number of tiles: {n_tiles}")
 
+    if args.start_tile_index < 0:
+        raise ValueError("--start_tile_index must be >= 0")
+    if args.start_tile_index >= len(tiles):
+        logging.warning(f"Starting tile index {args.start_tile_index} is out of range for {len(tiles)} tiles. No inference will run.")
+        raise SystemExit(0)
+
+    tiles = tiles[args.start_tile_index:]
+    n_tiles = len(tiles)
+    print(f"Starting inference from tile index: {args.start_tile_index}")
+    print(f"Number of tiles after filtering and offset: {n_tiles}")
+    
     # Initialize empty arrays
     preds_arr = np.empty(0, dtype=int)
 
     dataset = MODEL_NAME + '_' + DATASET
     logging.info(f"Dataset config: {dataset}\n")
 
-    with open(os.path.join(args.output_dir, 'results_counts.csv'), mode='w+', newline='') as file:
-                writer = csv.writer(file)
-                writer.writerow(['tile', 'time', 'points_vehicles', 'points_buildings', 'points_others', 'num_vehicle_subtiles'])
+    results_counts_path = get_versioned_output_path(args.output_dir, 'results_counts.csv')
+
+    with open(results_counts_path, mode='w+', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['tile', 'time', 'points_vehicles', 'points_buildings', 'points_others', 'num_vehicle_subtiles'])
 
     for i, tile in enumerate(tqdm(tiles)):
         # logging.debug(f'--------- TILE: {tile} --------- ')  
@@ -275,7 +304,7 @@ if __name__ == '__main__':
 
         if found_obj:
             # store csv with tile name, time, num. points
-            with open(os.path.join(args.output_dir, 'results_counts.csv'), mode='a', newline='') as file:
+            with open(results_counts_path, mode='a', newline='') as file:
                 writer = csv.writer(file)
                 writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,4]==1]), len(xyz_tile[xyz_tile[:,4]==2]), len(xyz_tile[xyz_tile[:,4]==4]), counts['vehicles']])
 

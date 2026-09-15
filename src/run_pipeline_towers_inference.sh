@@ -353,12 +353,33 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     INFERENCE_START=$(date +%s)
 
+<<<<<<< HEAD
     # if [ -f "${INFERENCE_CHECKPOINT}" ]; then
 
     #     echo ""
     #     echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència.***"
 
     # else
+=======
+    if [ -f "${INFERENCE_CHECKPOINT}" ]; then
+
+        echo ""
+        echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència.***"
+
+    else
+
+        "${PYTHON}" "${INFERENCE_SCRIPT}" \
+            --in_path "${BATCH_OUT_PATH}" \
+            --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\
+            --model_checkpoint "${MODEL_CHECKPOINT}" \
+            --device "${DEVICE}" \
+            --n_workers "${N_WORKERS}" \
+            --n_sampled_p "${N_POINTS}" \
+            --dataset_name "${DATASET_NAME}"\
+            --start_tile_index "${TILE_INDEX}" \
+
+        touch "${INFERENCE_CHECKPOINT}"
+>>>>>>> 2c12da563b5bd2af3d1c04b935dde77432011057
 
     #     "${PYTHON}" "${INFERENCE_SCRIPT}" \
     #         --in_path "${BATCH_OUT_PATH}" \

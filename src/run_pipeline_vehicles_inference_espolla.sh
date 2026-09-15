@@ -102,8 +102,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_05.txt"
-START_BATCH_FILE="blocs_per_inferir_05.txt"
+START_BATCH_FILE="blocs_per_inferir_06.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python"
 
@@ -115,8 +114,8 @@ IN_PATH="/mnt/lidar_BK/LAZ_L3v1_Backup"
 
 LISTS_DIR="doc_txt/llistes_inferencia"
 
-# OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_25x25_s5_filtratUrba30m_f64"
-OUT_PATH="/dades/LIDAR/INFER_Lv3_25x25_s5_filtratUrba30m_f64" # TODO MODIFICAR A LA RUTA CORRECTA DE PREPROCESSAT
+OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_25x25_s5_filtratUrba30m_f64"
+# OUT_PATH="/dades/LIDAR/INFER_Lv3_25x25_s5_filtratUrba30m_f64" # NOMÉS BATCH 5 EN LOCAL -> MODIFICAR A LA RUTA CORRECTA DE PREPROCESSAT
 
 PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/vehicles"
 
@@ -137,7 +136,7 @@ MODEL_NAME_2="$(basename "${MODEL_CHECKPOINT_2}" .pth)"
 
 DEVICE="cuda"
 N_WORKERS=8
-MODEL_BATCH_SIZE=32
+MODEL_BATCH_SIZE=16
 
 # Estils de text i colors per al terminal
 NC='\e[0m'               # Reset (Sense color)
@@ -183,7 +182,7 @@ check_disk_space() {
     if [ "${AVAILABLE_GB}" -lt "${CRITICAL_SPACE_GB}" ]; then
 
         echo ""
-        echo -e "${RED}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${NC}"
+        echo -e "${RED}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
         echo "ERROR: ESPAI INSUFICIENT AL DISC"
         echo "Espai lliure: ${AVAILABLE_GB} GB"
         echo "Llindar crític: ${CRITICAL_SPACE_GB} GB"
@@ -236,23 +235,23 @@ echo -e "${CYAN}****************************************************************
 sleep 1
 
 # --- 2. INFORMACIÓ DE L'AUTOR/A ---
-echo -e "\n${CYAN}Script desenvolupat per : Mariona Carós${NC}"
-echo -e "${CYAN}Per reportar errors     : ${UNDERLINE}mariona.caros@icgc.cat${NC}"
+echo -e "\n${CYAN}Script desenvolupat per : Mariona Carós"
+echo -e "Per reportar errors     : ${UNDERLINE}mariona.caros@icgc.cat"
 echo -e "${CYAN}----------------------------------------------------------------------${NC}"
 
 # --- 3. VARIABLES D'ENTORN ---
 echo ""
 echo -e "${BOLD}Configuració de l'entorn:${NC}"
 
-echo -e "  Directori d'entrada   : ${YELLOW}${IN_PATH}${NC}"
-echo -e "  Directori de proc.    : ${YELLOW}${OUT_PATH}${NC}"
+echo -e "  Directori d'entrada  : ${YELLOW}${IN_PATH}${NC}"
+echo -e "  Directori de proc.   : ${YELLOW}${OUT_PATH}${NC}"
 echo -e "  Directori de prediccions  : ${YELLOW}${PREDICTION_PATH}${NC}"
-echo -e "  Nombre de lots        : ${YELLOW}${N_BATCHES:-[No definit]}${NC}"
-echo -e "  Model 01              : ${YELLOW}${MODEL_NAME_1:-[No definit]}${NC}"
-echo -e "  Model 02              : ${YELLOW}${MODEL_NAME_2:-[No definit]}${NC}"
-echo -e "  Num. CPUS: ${YELLOW}${CPUS}${NC}"
-echo -e "  Num. workers: ${YELLOW}${N_WORKERS}${NC}"
-echo -e "  Batch size: ${YELLOW}${MODEL_BATCH_SIZE}${NC}"
+echo -e "  Nombre de lots       : ${YELLOW}${N_BATCHES:-[No definit]}${NC}"
+echo -e "  Model 01             : ${YELLOW}${MODEL_NAME_1:-[No definit]}${NC}"
+echo -e "  Model 02             : ${YELLOW}${MODEL_NAME_2:-[No definit]}${NC}"
+echo -e "  Num. CPUS            : ${YELLOW}${CPUS}${NC}"
+echo -e "  Num. workers         : ${YELLOW}${N_WORKERS}${NC}"
+echo -e "  Batch size           : ${YELLOW}${MODEL_BATCH_SIZE}${NC}"
 
 #############################################
 # MAIN PIPELINE
@@ -299,6 +298,16 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     INFERENCE_CHECKPOINT_1="${CHECKPOINT_DIR}/batch_${BATCH_ID}_vehicles_inference_1.done"
     INFERENCE_CHECKPOINT_2="${CHECKPOINT_DIR}/batch_${BATCH_ID}_vehicles_inference_2.done"
 
+    TILE_INDEX=0
+
+    # Comprovar si el lot marcat és el que s'està processant i establir l'índex de tile corresponent
+    # if [ "${BATCH_ID}" -eq 3 ]; then
+    #     TILE_INDEX=1854
+    # else
+    #     TILE_INDEX=0
+    # fi
+
+
     #########################################
     # COMPROVAR ESPAI ABANS DEL PREPROCESSAMENT
     #########################################
@@ -317,12 +326,11 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     # PREPROCESSING
     #########################################
     
-    # PREPROCESS_START=$(date +%s)
+    PREPROCESS_START=$(date +%s)
 
-    # if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
+    if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
 
-    #     echo ""
-    #     echo  -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***"
+        echo  -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***${NC}"
 
     # else
 
@@ -348,12 +356,12 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     #     echo ""
     #     echo  -e "${YELLOW}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
 
-    # fi
+    fi
 
     #########################################
     # INFERENCE
     #########################################
-    echo -e "${CYAN}==============================================${NC}"
+    echo -e "${CYAN}\n==============================================${NC}"
     echo -e " INFERÈNCIA DE CLASSES DE LOT ${BATCH_ID} / ${N_BATCHES}${NC}"
     echo -e "${CYAN}==============================================${NC}"
 
@@ -376,7 +384,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --n_workers "${N_WORKERS}" \
             --n_sampled_p "${N_POINTS}" \
             --dataset_name "${DATASET_NAME}" \
-            --batch_size "${MODEL_BATCH_SIZE}"
+            --batch_size "${MODEL_BATCH_SIZE}"\
+            --start_tile_index "${TILE_INDEX}" \
 
         touch "${INFERENCE_CHECKPOINT_1}"
 
@@ -385,7 +394,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
         echo ""
-        echo -e "${YELLOW}*** Inferència model 01 ${MODEL_NAME_1} del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+        echo -e "${YELLOW}*** Inferència model 01 ${MODEL_NAME_1} del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***${NC}"
         
         # GUARDAR TEMPS DEL LOT
         echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_1}" >> "${TIME_LOG}"
@@ -409,7 +418,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --n_workers "${N_WORKERS}" \
             --n_sampled_p "${N_POINTS}" \
             --dataset_name "${DATASET_NAME}" \
-            --batch_size "${MODEL_BATCH_SIZE}"
+            --batch_size "${MODEL_BATCH_SIZE}"\
+            --start_tile_index "${TILE_INDEX}" \
 
         touch "${INFERENCE_CHECKPOINT_2}"
 
@@ -418,7 +428,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
         echo ""
-        echo  -e "${YELLOW}*** Inferència model 02 ${MODEL_NAME_2} del lot ${BATCH_ID} finalitzada. Temps model 02: ${INFERENCE_TIME_MIN} min ***"
+        echo  -e "${YELLOW}*** Inferència model 02 ${MODEL_NAME_2} del lot ${BATCH_ID} finalitzada. Temps model 02: ${INFERENCE_TIME_MIN} min ***${NC}"
         
         # GUARDAR TEMPS DEL LOT
         echo  "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_2}" >> "${TIME_LOG}"
@@ -436,6 +446,10 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     echo "Temps inferència:      ${INFERENCE_TIME_MIN} minuts"
     echo "Temps total:           $(awk "BEGIN {printf \"%.2f\", (${PREPROCESS_TIME_SEC}+${INFERENCE_TIME_SEC})/60}") minuts"
     echo "=============================================="
+
+    # Comprovar break per processar només un lot
+    # echo -e "${YELLOW}*** Break FI LOT ${BATCH_ID} ***${NC}"
+    # break  # Si vols processar només un lot, descomenta aquesta línia per sortir del bucle després del primer lot.
 
 done
 
