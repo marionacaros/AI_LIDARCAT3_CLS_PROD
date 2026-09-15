@@ -102,7 +102,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_06.txt"
+START_BATCH_FILE="blocs_per_inferir_08.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python"
 
@@ -128,8 +128,8 @@ STRIDE=20 # overlap 5m
 CPUS=16
 MAX_N_PTS=400000
 
-MODEL_CHECKPOINT_1="src/checkpoints/best_vehicles/0702-1439all.pth"
-MODEL_NAME_1="$(basename "${MODEL_CHECKPOINT_1}" .pth)"
+# MODEL_CHECKPOINT_1="src/checkpoints/best_vehicles/0702-1439all.pth"
+# MODEL_NAME_1="$(basename "${MODEL_CHECKPOINT_1}" .pth)"
 
 MODEL_CHECKPOINT_2="src/checkpoints/best_vehicles/0607-0940znorm_e230.pth"
 MODEL_NAME_2="$(basename "${MODEL_CHECKPOINT_2}" .pth)"
@@ -235,8 +235,8 @@ echo -e "${CYAN}****************************************************************
 sleep 1
 
 # --- 2. INFORMACIÓ DE L'AUTOR/A ---
-echo -e "\n${CYAN}Script desenvolupat per : Mariona Carós"
-echo -e "Per reportar errors     : ${UNDERLINE}mariona.caros@icgc.cat"
+echo -e "\n${CYAN}Script desenvolupat per Mariona Carós - Juliol 2026"
+# echo -e "Per reportar errors     : ${UNDERLINE}mariona.caros@icgc.cat"
 echo -e "${CYAN}----------------------------------------------------------------------${NC}"
 
 # --- 3. VARIABLES D'ENTORN ---
@@ -367,40 +367,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     INFERENCE_START=$(date +%s)
 
-    if [ -f "${INFERENCE_CHECKPOINT_1}" ]; then
-
-        echo ""
-        echo -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència model 01 ${MODEL_NAME_1}.***${NC}"
-
-        echo ""
-    
-    else
-
-        "${PYTHON}" "${INFERENCE_SCRIPT}" \
-            --in_path "${BATCH_OUT_PATH}" \
-            --output_dir "${PREDICTION_PATH}/${MODEL_NAME_1}/batch_${BATCH_ID}"\
-            --model_checkpoint "${MODEL_CHECKPOINT_1}" \
-            --device "${DEVICE}" \
-            --n_workers "${N_WORKERS}" \
-            --n_sampled_p "${N_POINTS}" \
-            --dataset_name "${DATASET_NAME}" \
-            --batch_size "${MODEL_BATCH_SIZE}"\
-            --start_tile_index "${TILE_INDEX}" \
-
-        touch "${INFERENCE_CHECKPOINT_1}"
-
-        INFERENCE_END=$(date +%s)
-        INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-        INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
-                
-        echo ""
-        echo -e "${YELLOW}*** Inferència model 01 ${MODEL_NAME_1} del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***${NC}"
-        
-        # GUARDAR TEMPS DEL LOT
-        echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN},${MODEL_NAME_1}" >> "${TIME_LOG}"
-    fi
-
-    ################################ INFERÈNCIA AMB MODEL 02 #################################################
+    ################################ INFERÈNCIA  #################################################
 
     if [ -f "${INFERENCE_CHECKPOINT_2}" ]; then
 
