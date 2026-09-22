@@ -101,23 +101,24 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_10.txt"
+START_BATCH_FILE="blocs_per_inferir_09.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
 
-PREPROCESS_SCRIPT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/proc_towers_no_ground.py"
+PREPROCESS_SCRIPT="src/proc_towers_no_ground.py"
 
-INFERENCE_SCRIPT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/infer_towers_votes_vectorized.py"
+INFERENCE_SCRIPT="src/infer_towers_votes_vectorized.py"
 
 IN_PATH="/mnt/lidar_BK/LAZ_L3v1_Backup"
 
 LISTS_DIR="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/doc_txt/llistes_inferencia"
 
 OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_80x80_s14_p8k_f64"
+# OUT_PATH="/mnt/OBLIQUA02_F_LIDAR/LIDAR_IA/INFER_Lv3_80x80_s14_p8k_f64"
 
 PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/torres_linies_molins"
 
-CHECKPOINT_DIR="checkpoints_pipeline"
+CHECKPOINT_DIR="src/checkpoints_pipeline"
 
 DATASET_NAME="LIDARCAT3"
 N_POINTS=8000
@@ -126,7 +127,7 @@ STRIDE=65.714
 CPUS=10
 MAX_N_PTS=400000
 
-MODEL_CHECKPOINT="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/src/checkpoints/best_towers/0716-0955_tow_e297_iou76.pth"
+MODEL_CHECKPOINT="src/checkpoints/best_towers/0716-0955_tow_e297_iou76.pth"
 MODEL_NAME="$(basename "${MODEL_CHECKPOINT}" .pth)"
 DEVICE="cuda"
 N_WORKERS=2
@@ -138,6 +139,7 @@ UNDERLINE='\e[4m'        # Subratllat
 CYAN='\e[36m'            # Cian (Títols)
 YELLOW='\e[33m'          # Groc (Dades)
 RED='\e[31m'             # Vermell (Errors)
+GREEN='\e[32m'           # Verd (Missatges d'èxit)
 
 
 # ==============================================================================
@@ -284,11 +286,11 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     TILE_INDEX=0
 
-    # if [ "${BATCH_ID}" -eq 5 ]; then
-    #     TILE_INDEX=1300
-    # else
-    #     TILE_INDEX=0
-    # fi
+    if [ "${BATCH_ID}" -eq 9 ]; then
+        TILE_INDEX=1573
+    else
+        TILE_INDEX=0
+    fi
 
     #########################################
     # COMPROVAR ESPAI ABANS DEL PREPROCESSAMENT
@@ -312,8 +314,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
 
-        echo ""
-        echo "*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***"
+        echo -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***${NC}"
 
     else
 
@@ -339,7 +340,7 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
         
         echo ""
-        echo "*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
+        echo -e "${GREEN}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***${NC}"
 
     fi
 
@@ -353,34 +354,33 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     INFERENCE_START=$(date +%s)
 
-    # if [ -f "${INFERENCE_CHECKPOINT}" ]; then
+    if [ -f "${INFERENCE_CHECKPOINT}" ]; then
 
-    #     echo ""
-    #     echo "*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència.***"
+        echo -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha inferit anteriorment. Saltant funció d'inferència.***${NC}"
 
-    # else
+    else
 
-    #     "${PYTHON}" "${INFERENCE_SCRIPT}" \
-    #         --in_path "${BATCH_OUT_PATH}" \
-    #         --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\
-    #         --model_checkpoint "${MODEL_CHECKPOINT}" \
-    #         --device "${DEVICE}" \
-    #         --n_workers "${N_WORKERS}" \
-    #         --n_sampled_p "${N_POINTS}" \
-    #         --dataset_name "${DATASET_NAME}"\
-    #         --start_tile_index "${TILE_INDEX}" \
+        "${PYTHON}" "${INFERENCE_SCRIPT}" \
+            --in_path "${BATCH_OUT_PATH}" \
+            --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\
+            --model_checkpoint "${MODEL_CHECKPOINT}" \
+            --device "${DEVICE}" \
+            --n_workers "${N_WORKERS}" \
+            --n_sampled_p "${N_POINTS}" \
+            --dataset_name "${DATASET_NAME}"\
+            --start_tile_index "${TILE_INDEX}" \
 
-    #     touch "${INFERENCE_CHECKPOINT}"
+        touch "${INFERENCE_CHECKPOINT}"
 
-    #     INFERENCE_END=$(date +%s)
-    #     INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-    #     INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
+        INFERENCE_END=$(date +%s)
+        INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
+        INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
                 
-    #     echo ""
-    #     echo "*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***"
+        echo ""
+        echo -e "${GREEN}*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***${NC}"
 
 
-    # fi
+    fi
 
     #########################################
     # BATCH COMPLETED
@@ -393,13 +393,13 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     echo "${BATCH_ID},${PREPROCESS_TIME_MIN},${INFERENCE_TIME_MIN}" >> "${TIME_LOG}"
 
     echo ""
-    echo "=============================================="
-    echo "LOT ${BATCH_ID} COMPLETAT"
-    echo "=============================================="
+    echo -e "${GREEN}==============================================${NC}"
+    echo -e "${GREEN}LOT ${BATCH_ID} COMPLETAT${NC}"
+    echo -e "${GREEN}==============================================${NC}"
     echo "Temps preprocessament: ${PREPROCESS_TIME_MIN} minuts"
     echo "Temps inferència:      ${INFERENCE_TIME_MIN} minuts"
     echo "Temps total:           $(awk "BEGIN {printf \"%.2f\", (${PREPROCESS_TIME_SEC}+${INFERENCE_TIME_SEC})/60}") minuts"
-    echo "=============================================="
+    echo -e "${GREEN}==============================================${NC}"
 
 done
 

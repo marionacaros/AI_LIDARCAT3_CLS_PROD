@@ -54,10 +54,6 @@ class vehiclesDataset(data.Dataset):
         if pc.shape[0] == 0:
             raise ValueError(f"EMPTY POINT CLOUD AFTER FILTERS: {point_file}")
 
-    def _raise_if_empty(self, pc, point_file):
-        if pc.shape[0] == 0:
-            raise ValueError(f"EMPTY POINT CLOUD AFTER FILTERS: {point_file}")
-
     def __getitem__(self, index):
         """
         :param index: index of the file
@@ -746,6 +742,11 @@ class CAT3SamplingDataset(CAT3Dataset):
         except Exception as error:
             print(f"ERROR LLEGINT TILE {self.paths_files[index]}: {error}".upper(), flush=True)
             return self.__getitem__((index + 1) % len(self.paths_files))
+        
+    def _raise_if_empty(self, pc, point_file):
+        if pc.shape[0] == 0:
+            raise ValueError(f"EMPTY POINT CLOUD AFTER FILTERS: {point_file}")
+
 
 
     def prepare_data(self,

@@ -945,6 +945,10 @@ def get_sampled_sequence(pc, ids, n_points):
     if pc.shape[0] == 0:
         raise ValueError("Cannot sample an empty point cloud")
 
+    # Keep point indices on the same device as the sampled points so advanced
+    # indexing works for both CPU and CUDA callers.
+    ids = ids.to(pc.device)
+
     indices = torch.randperm(pc.shape[0], device=pc.device)
     pc = pc[indices]
     ids = ids[indices]

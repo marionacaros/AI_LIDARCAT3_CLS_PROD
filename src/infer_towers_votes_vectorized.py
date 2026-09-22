@@ -81,7 +81,7 @@ def test(output_dir,
         pin_memory=True
     )
 
-    preds_tile = torch.zeros((MAX_ID, N_CLASSES), dtype=torch.int64)  
+    preds_tile = torch.zeros((MAX_ID, N_CLASSES), dtype=torch.int64, device='cpu')  
     obj_tile = np.empty((0, N_CLASSES - 1), dtype=np.float64)
 
     with torch.no_grad():  # Globally disable gradient computation
@@ -89,7 +89,7 @@ def test(output_dir,
             
             pointcloud, labels_ini, file_name, ids, n_o_points, xyz = data
             
-            ids = ids.squeeze(0).cpu().to(torch.int64)
+            ids = ids.squeeze(0).to(dtype=torch.int64, device='cpu')
             ids_ini = ids.clone()
             
             xyz = xyz.squeeze(0).numpy()  # Shape: [n_samples, n_points, 3]
@@ -105,6 +105,8 @@ def test(output_dir,
             if n_sampled_p < pc.shape[0] * pc.shape[1] < N_SAMPLES * n_sampled_p:
                 # duplicate points with different samplings
                 pc2, ids2, perm_ix = get_sampled_sequence(pc.view(-1, dims), ids_ini, n_sampled_p)
+                ids2 = ids2.to(dtype=torch.int64, device='cpu')
+
                 pc = torch.cat((pc, pc2), dim=0)
                 ids = torch.cat((ids_ini, ids2), dim=0)
                 dupli = True
@@ -141,10 +143,12 @@ def test(output_dir,
                         # concatenate selected indices
                         selected_indices = [knn_indices[i] for i in range(N_SAMPLES)]
                         pc = torch.cat([pc[:, index, :] for index in selected_indices], dim=0)
-                        ids = torch.cat([ids_unique[index] for index in selected_indices], dim=0)  # [tensor]
+                        ids_unique_gpu = ids_unique.to(pc.device)
+                        ids = torch.cat([ids_unique_gpu[index] for index in selected_indices], dim=0).cpu()  # [tensor]
                     else:
                         # get points with random samplings
                         pc, ids, perm_ix = get_sampled_sequence(pc, ids_unique, n_sampled_p)  # [n_samplings, n_sampled_p, D]
+                        ids = ids.cpu()
 
                 elif v == 1:
                     # get unique points
@@ -152,6 +156,7 @@ def test(output_dir,
                     ids = ids[:n_o_points]
                     # get points with random samplings
                     pc, ids, perm_ix = get_sampled_sequence(pc, ids_unique, n_sampled_p)  # [n_samplings, n_sampled_p, dims]
+                    ids = ids.cpu()
 
                 # transpose for model
                 pc = pc.transpose(2, 1)
@@ -169,7 +174,7 @@ def test(output_dir,
                 # plot predictions
                 if plot_objects:
                     indices_xyz = find_indices_in_tensors(ids[:n_o_points], ids_ini[:n_o_points])
-                    preds_all = preds.cpu()
+                    preds_all = preds
                     preds_plot = preds_all[:n_sampled_p]
                     fname_0 = file_name[0].split('/')[-1].split('.')[0]
                     plot_pc_tensorboard(xyz[indices_xyz,:],
@@ -183,7 +188,7 @@ def test(output_dir,
                             title_right=None)
 
                 # one hot encoding
-                preds_1hot = torch.nn.functional.one_hot(preds, num_classes=N_CLASSES).to(torch.int64)  # [n_points, classes]
+                preds_1hot = torch.nn.functional.one_hot(preds, num_classes=N_CLASSES).to(torch.int64).cpu()  # [n_points, classes]
 
                 # check if any of the classes different from 4 has < MIN_POINTS_OBJ
                 points_per_class = preds_1hot.sum(dim=0).numpy()
@@ -208,10 +213,10 @@ def test(output_dir,
                 elif v == 1 or dupli:
                     # get rows of ids and obtain if there are any votes that are different within those ids
                     # extract rows corresponding to specific_ids and calculate the number of unique classes per row
-                    unique_classes_per_row = np.count_nonzero(preds_tile[ids][:, 1:], axis=1)
+                    unique_classes_per_row = torch.count_nonzero(preds_tile[ids][:, 1:], dim=1).numpy()
 
                     # Find indices of rows with non-unique classes
-                    uncertain_ids = set(ids.numpy()[np.where(unique_classes_per_row > 1)[0]])
+                    uncertain_ids = set(ids[unique_classes_per_row > 1].numpy())
                     knn_smpl = True
                     dupli = False
                     v = 1
@@ -224,15 +229,16 @@ def test(output_dir,
                 continue
 
             # Get majority class from voting
-            preds_block = torch.argmax(preds_tile[ids_ini[:n_o_points].numpy(),:], dim=1).numpy() # [n_points]
+            preds_block = torch.argmax(preds_tile[ids_ini[:n_o_points], :], dim=1).numpy() # [n_points]
+            xyz_block = xyz[:n_o_points, :]
             
             # Refine predictions
             if points_per_class[2] > MIN_PTS_LINE:
-                preds_block = refine(xyz, preds_block, clase_objetivo=2, iteraciones=2, radio_asignacion=0.5) # recuperar punts de linia
+                preds_block = refine(xyz_block, preds_block, clase_objetivo=2, iteraciones=2, radio_asignacion=0.5) # recuperar punts de linia
             if points_per_class[1] > MIN_PTS_TOWER:
-                preds_block = refine(xyz, preds_block, clase_objetivo=1, iteraciones=1, radio_asignacion=1) # recuperar punts de torre
+                preds_block = refine(xyz_block, preds_block, clase_objetivo=1, iteraciones=1, radio_asignacion=1) # recuperar punts de torre
             if points_per_class[3] > MIN_PTS_WINDTURBINE:
-                preds_block = refine(xyz, preds_block, clase_objetivo=3, iteraciones=1, radio_asignacion=1) # recuperar punts de turbinas
+                preds_block = refine(xyz_block, preds_block, clase_objetivo=3, iteraciones=1, radio_asignacion=1) # recuperar punts de turbinas
 
             # # If a class does not have enough support, collapse it back to the default class.
             # class_min_points = {
@@ -251,7 +257,7 @@ def test(output_dir,
             if unsupported_classes.size > 0:
                 preds_block[np.isin(preds_block, unsupported_classes)] = 4
                 
-            xyz_block = np.concatenate((xyz[:, :3], np.expand_dims(preds_block, axis=1).astype(float)), axis=1)  # [n_points, 4]
+            xyz_block = np.concatenate((xyz_block[:, :3], np.expand_dims(preds_block, axis=1).astype(float)), axis=1)  # [n_points, 4]
             
             # get points different from DEFAULT CLASS 4 AND GROUND 0
             xyz_block = xyz_block[xyz_block[:, 3] != 0]
