@@ -102,7 +102,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_10.txt"
+START_BATCH_FILE="blocs_per_inferir_04.txt"
 
 PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python"
 
@@ -114,8 +114,8 @@ IN_PATH="/mnt/lidar_BK/LAZ_L3v1_Backup"
 
 LISTS_DIR="doc_txt/llistes_inferencia"
 
-# OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_25x25_s5_filtratUrba30m_f64"
-OUT_PATH="/dades/LIDAR/INFER_Lv3_25x25_s5_filtratUrba30m_f64" # Espolla en local
+OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_25x25_s5_filtratUrba30m_f64"
+# OUT_PATH="/dades/LIDAR/INFER_Lv3_25x25_s5_filtratUrba30m_f64" # Espolla en local
 
 PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/vehicles"
 
@@ -328,35 +328,35 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     
     PREPROCESS_START=$(date +%s)
 
-    if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
+    # if [ -f "${PREPROCESS_CHECKPOINT}" ]; then
 
-        echo  -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***${NC}"
+    #     echo  -e "${YELLOW}*** Lot ${BATCH_ID} ja s'ha processat anteriorment. Saltant funció de preprocessament.***${NC}"
 
-    else
+    # else
 
-        mkdir -p "${BATCH_OUT_PATH}"
+    #     mkdir -p "${BATCH_OUT_PATH}"
 
-        "${PYTHON}" "${PREPROCESS_SCRIPT}" \
-            --in_path "${IN_PATH}" \
-            --out_path "${BATCH_OUT_PATH}" \
-            --dataset_name "${DATASET_NAME}" \
-            --w_size "${W_SIZE}" \
-            --stride "${STRIDE}" \
-            --cpus "${CPUS}" \
-            --file_list "${FILE_LIST}" \
-            --store_double
+    #     "${PYTHON}" "${PREPROCESS_SCRIPT}" \
+    #         --in_path "${IN_PATH}" \
+    #         --out_path "${BATCH_OUT_PATH}" \
+    #         --dataset_name "${DATASET_NAME}" \
+    #         --w_size "${W_SIZE}" \
+    #         --stride "${STRIDE}" \
+    #         --cpus "${CPUS}" \
+    #         --file_list "${FILE_LIST}" \
+    #         --store_double
 
-        # This is reached only if preprocessing exits successfully.
-        touch "${PREPROCESS_CHECKPOINT}"
+    #     # This is reached only if preprocessing exits successfully.
+    #     touch "${PREPROCESS_CHECKPOINT}"
 
-        PREPROCESS_END=$(date +%s)
-        PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
-        PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
+    #     PREPROCESS_END=$(date +%s)
+    #     PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
+    #     PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
         
-        echo ""
-        echo  -e "${YELLOW}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
+    #     echo ""
+    #     echo  -e "${YELLOW}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
 
-    fi
+    # fi
 
     #########################################
     # INFERENCE
@@ -415,8 +415,8 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     echo "=============================================="
 
     # Comprovar break per processar només un lot
-    # echo -e "${YELLOW}*** Break FI LOT ${BATCH_ID} ***${NC}"
-    # break  # Si vols processar només un lot, descomenta aquesta línia per sortir del bucle després del primer lot.
+    echo -e "${YELLOW}*** Break FI LOT ${BATCH_ID} ***${NC}"
+    break  # Si vols processar només un lot, descomenta aquesta línia per sortir del bucle després del primer lot.
 
 done
 
