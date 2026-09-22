@@ -287,11 +287,11 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     TILE_INDEX=0
 
-    if [ "${BATCH_ID}" -eq 9 ]; then
-        TILE_INDEX=1573
-    else
-        TILE_INDEX=0
-    fi
+    # if [ "${BATCH_ID}" -eq 9 ]; then
+    #     TILE_INDEX=1573
+    # else
+    #     TILE_INDEX=0
+    # fi
 
     #########################################
     # COMPROVAR ESPAI ABANS DEL PREPROCESSAMENT
