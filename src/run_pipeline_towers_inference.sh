@@ -103,7 +103,8 @@ set -euo pipefail
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
 START_BATCH_FILE="blocs_per_inferir_09.txt"
 
-PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python"
+# PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python" # Torregrossa
+PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python" # Espolla
 
 PREPROCESS_SCRIPT="src/proc_towers_no_ground.py"
 
