@@ -102,7 +102,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_12.txt"
+START_BATCH_FILE="blocs_per_inferir_13.txt"
 
 # PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python" # ESPOLLA
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python" # TORREGROSSA
@@ -355,12 +355,12 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
         PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
         
         echo ""
-        echo  -e "${YELLOW}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***"
+        echo  -e "${YELLOW}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***${NC}"
 
     fi
 
     ########################################
-    INFERENCE
+    # INFERENCE
     ########################################
     echo -e "${CYAN}\n==============================================${NC}"
     echo -e " INFERÈNCIA DE CLASSES DE LOT ${BATCH_ID} / ${N_BATCHES}${NC}"

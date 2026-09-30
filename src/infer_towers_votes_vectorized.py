@@ -36,6 +36,21 @@ logging.basicConfig(format='%(asctime)s %(levelname)-8s %(message)s',
 global DATASET, DEVICE
 
 
+def get_next_csv_path(output_dir, filename):
+    """Return a filename that does not already exist, adding _vN before the extension."""
+    candidate = os.path.join(output_dir, filename)
+    if not os.path.exists(candidate):
+        return candidate
+
+    stem, ext = os.path.splitext(filename)
+    version = 2
+    while True:
+        candidate = os.path.join(output_dir, f'{stem}_v{version}{ext}')
+        if not os.path.exists(candidate):
+            return candidate
+        version += 1
+
+
 def test(output_dir,
          number_of_workers,
          model,
@@ -68,6 +83,7 @@ def test(output_dir,
         return_coord=store,
         keep_labels=True,
         filtered_paths_file=None,
+        max_n_points=MAX_DENSE_PC_POINTS,
         # remove_classes=[6, 76, 77, 135, 12] TODO UNCOMMENT
         )
     
@@ -424,7 +440,11 @@ if __name__ == '__main__':
     dataset = 'knn_s' + str(N_SAMPLES) + '_' + str(args.n_sampled_p) + '_' + MODEL_NAME + '_' + args.dataset_name
     logging.info(f"Dataset config: {dataset}\n")
 
-    with open(os.path.join(args.output_dir, 'results_counts_' + dataset + '.csv'), mode='w+', newline='') as file:
+    results_counts_name = 'results_counts_' + dataset + '.csv'
+    results_counts_path = get_next_csv_path(args.output_dir, results_counts_name)
+    logging.info(f"Results CSV will be saved to: {results_counts_path}")
+
+    with open(results_counts_path, mode='w+', newline='') as file:
                 writer = csv.writer(file, delimiter=';')
                 writer.writerow(['tile', 'time', 'points_tower', 'points_lines', 'points_windturbines', 'num_towers_detected', 'num_lines_detected', 'num_windturbines_detected'])
 
@@ -457,7 +477,7 @@ if __name__ == '__main__':
 
         if found_obj:
             # store csv with tile name, time, num. points
-            with open(os.path.join(args.output_dir, 'results_counts_' + dataset + '.csv'), mode='a', newline='') as file:
+            with open(results_counts_path, mode='a', newline='') as file:
                 writer = csv.writer(file, delimiter=';')
                 writer.writerow([tile, round((time.time() - prev_time) / 60, 3), len(xyz_tile[xyz_tile[:,3]==1]), len(xyz_tile[xyz_tile[:,3]==2]),len(xyz_tile[xyz_tile[:,3]==3]), counts['towers'], counts['lines'], counts['windturbines']])
 

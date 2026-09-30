@@ -101,10 +101,10 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_09.txt"
+START_BATCH_FILE="blocs_per_inferir_11.txt"
 
-# PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python" # Torregrossa
-PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python" # Espolla
+PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python" # Torregrossa
+# PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python" # Espolla
 
 PREPROCESS_SCRIPT="src/proc_towers_no_ground.py"
 
@@ -115,7 +115,7 @@ IN_PATH="/mnt/lidar_BK/LAZ_L3v1_Backup"
 LISTS_DIR="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/doc_txt/llistes_inferencia"
 
 OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_80x80_s14_p8k_f64"
-# OUT_PATH="/mnt/OBLIQUA02_F_LIDAR/LIDAR_IA/INFER_Lv3_80x80_s14_p8k_f64"
+# OUT_PATH="/mnt/OBLIQUA02_F_LIDAR/LIDAR_IA/INFER_Lv3_80x80_s14_p8k_f64" # batch 12 and 13 here
 
 PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/torres_linies_molins"
 
@@ -319,9 +319,12 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     else
 
+        # Ensure a stale success marker cannot survive a failed preprocessing run.
+        rm -f "${PREPROCESS_CHECKPOINT}"
+
         mkdir -p "${BATCH_OUT_PATH}"
 
-        "${PYTHON}" "${PREPROCESS_SCRIPT}" \
+        if "${PYTHON}" "${PREPROCESS_SCRIPT}" \
             --in_path "${IN_PATH}" \
             --out_path "${BATCH_OUT_PATH}" \
             --dataset_name "${DATASET_NAME}" \
@@ -331,17 +334,21 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
             --cpus "${CPUS}" \
             --max_n_pts "${MAX_N_PTS}" \
             --file_list "${FILE_LIST}" \
-            --store_double
+            --store_double; then
 
-        # This is reached only if preprocessing exits successfully.
-        touch "${PREPROCESS_CHECKPOINT}"
+            touch "${PREPROCESS_CHECKPOINT}"
 
-        PREPROCESS_END=$(date +%s)
-        PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
-        PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
-        
-        echo ""
-        echo -e "${GREEN}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***${NC}"
+            PREPROCESS_END=$(date +%s)
+            PREPROCESS_TIME_SEC=$((PREPROCESS_END - PREPROCESS_START))
+            PREPROCESS_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${PREPROCESS_TIME_SEC}/60}")
+            
+            echo ""
+            echo -e "${GREEN}*** Preprocessament del lot ${BATCH_ID} finalitzat. Temps: ${PREPROCESS_TIME_MIN} min ***${NC}"
+
+        else
+            echo -e "${RED}*** Error de preprocessament del lot ${BATCH_ID}. El checkpoint no s'ha creat. ***${NC}"
+            exit 1
+        fi
 
     fi
 
@@ -361,25 +368,29 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
 
     else
 
-        "${PYTHON}" "${INFERENCE_SCRIPT}" \
+        if "${PYTHON}" "${INFERENCE_SCRIPT}" \
             --in_path "${BATCH_OUT_PATH}" \
-            --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}"\
+            --output_dir "${PREDICTION_PATH}/${MODEL_NAME}/batch_${BATCH_ID}" \
             --model_checkpoint "${MODEL_CHECKPOINT}" \
             --device "${DEVICE}" \
             --n_workers "${N_WORKERS}" \
             --n_sampled_p "${N_POINTS}" \
-            --dataset_name "${DATASET_NAME}"\
-            --start_tile_index "${TILE_INDEX}" \
+            --dataset_name "${DATASET_NAME}" \
+            --start_tile_index "${TILE_INDEX}"; then
 
-        touch "${INFERENCE_CHECKPOINT}"
+            touch "${INFERENCE_CHECKPOINT}"
 
-        INFERENCE_END=$(date +%s)
-        INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
-        INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
-                
-        echo ""
-        echo -e "${GREEN}*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***${NC}"
+            INFERENCE_END=$(date +%s)
+            INFERENCE_TIME_SEC=$((INFERENCE_END - INFERENCE_START))
+            INFERENCE_TIME_MIN=$(awk "BEGIN {printf \"%.2f\", ${INFERENCE_TIME_SEC}/60}")
 
+            echo ""
+            echo -e "${GREEN}*** Inferència del lot ${BATCH_ID} finalitzada. Temps: ${INFERENCE_TIME_MIN} min ***${NC}"
+
+        else
+            echo -e "${RED}*** Inferència del lot ${BATCH_ID} fallida. El checkpoint no s'ha creat. ***${NC}"
+            exit 1
+        fi
 
     fi
 

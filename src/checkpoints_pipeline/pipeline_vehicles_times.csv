@@ -14,3 +14,5 @@ lot,preprocess_time_min,inference_time_min,model
 8,4375.13,548.92,0607-0940znorm_e230
 9,5050.83,762.15,0607-0940znorm_e230
 10,5212.57,401.27,0607-0940znorm_e230
+11,,,
+12,=103.1*60,,

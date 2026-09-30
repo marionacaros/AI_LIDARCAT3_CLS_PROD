@@ -375,7 +375,6 @@ class CAT3Dataset(data.Dataset):
                  color_dropout=0.0,
                  sample_below2m=False,
                  default_class = 4,
-                 check_files = False,
                  filtered_paths_filename=None,
                  hag_max_m=200.0
 
@@ -396,36 +395,6 @@ class CAT3Dataset(data.Dataset):
         self.transform = PointCloudTransform(is_train=self.is_train, color_dropout=self.color_dropout)
         self.default_class = default_class  # classe Altres
         self.hag_max_m = float(hag_max_m)
-
-
-        # if check_files:
-
-        #     print(f'Num files before height filtering = {len(self.paths_files)}')
-
-        #     filtered_files = []
-        #     if filtered_paths_filename:
-        #         files_path = os.path.dirname(filtered_paths_filename)
-        #         if files_path:
-        #             os.makedirs(files_path, exist_ok=True)
-
-        #         # Open the file only when persistence is requested.
-        #         with open(filtered_paths_filename, 'a', newline='') as fid:
-        #             writer = csv.writer(fid)
-
-        #             for file in self.paths_files:
-        #                 # Filter condition
-        #                 if not self.check_file(file):
-        #                     filtered_files.append(file)
-        #                     writer.writerow([file])
-        #     else:
-        #         for file in self.paths_files:
-        #             # Filter condition
-        #             if not self.check_file(file):
-        #                 filtered_files.append(file)
-
-        #     # 3. Update your class variable and print the final count
-        #     self.paths_files = filtered_files
-        #     print(f'Num files after height filtering = {len(self.paths_files)}')
 
     
     def _safe_load_pc(self, point_file, max_retries=6, sleep_time=10):
@@ -473,32 +442,6 @@ class CAT3Dataset(data.Dataset):
         except Exception as error:
             print(f"ERROR LLEGINT TILE {self.paths_files[index]}: {error}".upper(), flush=True)
             return self.__getitem__((index + 1) % len(self.paths_files))
-
-    def check_file(self, point_file):
-        """
-        return: remove: boolean is True if max hag in point cloud < 5 meters or not enough points
-        """
-        remove = False
-
-        # with open(point_file, 'rb') as f:
-        #     pc = torch.load(f) # [points, 8]
-
-        # Safely load the point cloud
-        pc = self._safe_load_pc(point_file) # [points, 8]
-
-        pc = pc[~torch.isin(pc[:, 3], torch.tensor(self.remove_classes))]
-
-        if pc.shape[0] < self.n_points:
-            remove = True
-            return remove
-        
-        # Check if max HAG is short so no objects can be there.
-        # HAG was normalized in preprocessing as hag_norm = hag_m / max_h.
-        if pc[:, 6].max() * self.hag_max_m < 5:
-            remove = True
-            print(f'removed {point_file}')
-
-        return remove
 
 
     def prepare_data(self, point_file):
@@ -672,7 +615,8 @@ class CAT3SamplingDataset(CAT3Dataset):
                  sample_below2m=False,
                  max_id=100_000_000,
                  get_views=False,
-                 hag_max_m=200.0):
+                 hag_max_m=200.0,
+                 max_n_points=600_000):
 
         super().__init__(task, n_points, files, fixed_num_points, hag_max_m=hag_max_m)
         self.n_points = n_points
@@ -684,6 +628,7 @@ class CAT3SamplingDataset(CAT3Dataset):
         self.max_id = max_id
         self.get_views = get_views
         self.is_train = False  # Ensure this dataset is always in inference mode
+        self.max_n_points=max_n_points
 
         # Check files size and filter based on height
         if filtered_paths_file is not None:
@@ -748,6 +693,36 @@ class CAT3SamplingDataset(CAT3Dataset):
             raise ValueError(f"EMPTY POINT CLOUD AFTER FILTERS: {point_file}")
 
 
+    def check_file(self, point_file):
+        """
+        return: remove: boolean is True if max hag in point cloud < 5 meters or not enough points
+        """
+        remove = False
+
+        # with open(point_file, 'rb') as f:
+        #     pc = torch.load(f) # [points, 8]
+
+        # Safely load the point cloud
+        pc = self._safe_load_pc(point_file) # [points, 8]
+
+        pc = pc[~torch.isin(pc[:, 3], torch.tensor(self.remove_classes))]
+
+        # skip very dense vegetation-heavy clouds
+        if pc.shape[0] > self.max_n_points:
+            print(f'SKIPPED {point_file} with {pc.shape[0]} points (too dense vegetation-heavy cloud)')
+            return True
+
+        if pc.shape[0] < self.n_points:
+            return True
+        
+        # Check if max HAG is short so no objects can be there.
+        # HAG was normalized in preprocessing as hag_norm = hag_m / max_h.
+        if pc[:, 6].max() * self.hag_max_m < 5:
+            remove = True
+            print(f'REMOVED {point_file}')
+
+        return remove
+    
 
     def prepare_data(self,
                      point_file):
