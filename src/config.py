@@ -25,7 +25,7 @@ MIN_PTS_TOWER = 50
 MIN_PTS_LINE = 25
 MIN_PTS_WINDTURBINE=500
 MIN_UNCERTAIN_PTS = 10
-MAX_DENSE_PC_POINTS = 500_000
+MAX_DENSE_PC_POINTS = 512_000 # 64 samplings x 8000 pts = max batch size in one forward pass
 
 # --- test settings vehicles segmentation ---
 MIN_PTS_VEHICLE = 20

@@ -444,6 +444,11 @@ class CAT3Dataset(data.Dataset):
             return self.__getitem__((index + 1) % len(self.paths_files))
 
 
+    def _raise_if_empty(self, pc, point_file):
+        if pc.shape[0] == 0:
+            raise ValueError(f"EMPTY POINT CLOUD AFTER FILTERS: {point_file}")
+
+
     def prepare_data(self, point_file):
         """
           Out dimensions of point cloud :
@@ -688,11 +693,6 @@ class CAT3SamplingDataset(CAT3Dataset):
             print(f"ERROR LLEGINT TILE {self.paths_files[index]}: {error}".upper(), flush=True)
             return self.__getitem__((index + 1) % len(self.paths_files))
         
-    def _raise_if_empty(self, pc, point_file):
-        if pc.shape[0] == 0:
-            raise ValueError(f"EMPTY POINT CLOUD AFTER FILTERS: {point_file}")
-
-
     def check_file(self, point_file):
         """
         return: remove: boolean is True if max hag in point cloud < 5 meters or not enough points

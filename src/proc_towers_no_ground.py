@@ -232,19 +232,19 @@ def split_pointcloud(f):
                                     if dic_counts[68] >= 15:  # check that number of points is >= 15
                                         fileName = 'windturbine_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
                                     else:
-                                        pc_w = pc_w[:, pc_w[3, :] != 68]
+                                        pc_w = pc_w[pc_w[:, 3] != 68]
 
                                 elif 15 in dic_counts.keys():
                                     if dic_counts[15] >= 15: 
                                         fileName = 'tower_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
                                     else:
-                                        pc_w = pc_w[:, pc_w[3, :] != 15]
+                                        pc_w = pc_w[pc_w[:, 3] != 15]
 
                                 elif 14 in dic_counts.keys():
                                     if dic_counts[14] >= 15:
                                         fileName = 'lines_' + DATASET_NAME + '_' + f_name + '_w' + str(i_w)
                                     else:
-                                        pc_w = pc_w[:, pc_w[3, :] != 14]
+                                        pc_w = pc_w[pc_w[:, 3] != 14]
 
                                 # Check how many points are not ground
                                 len_pc = pc_w[pc_w[:, 3] != 2].shape[0]

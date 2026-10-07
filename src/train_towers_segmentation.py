@@ -119,7 +119,6 @@ def train(
                                 # remove_classes=[6, 76, 77, 135, 12], # taulat, façanes, soroll, solapament
                                 sample_below2m=False,
                                 color_dropout=COLOR_DROPOUT,
-                                check_files=False,
                                 # filtered_paths_filename='train_test_files/filtered_train_files.txt'
                                 )
     val_dataset = CAT3Dataset(
@@ -131,7 +130,6 @@ def train(
                                 # remove_classes=[6, 76, 77, 135, 12],
                                 sample_below2m=False,
                                 color_dropout=0.0,
-                                check_files=False,
                                 # filtered_paths_filename='train_test_files/filtered_val_files.txt'
                                 )
 

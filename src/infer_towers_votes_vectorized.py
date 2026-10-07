@@ -104,7 +104,12 @@ def test(output_dir,
         for i, data in enumerate(test_dataloader):
             
             pointcloud, labels_ini, file_name, ids, n_o_points, xyz = data
-            
+
+            # skip very dense clouds (all forest, no target objects) to bound the batch size of the forward pass
+            if n_o_points.item() > MAX_DENSE_PC_POINTS:
+                logging.warning(f'SKIPPED {file_name[0]} with {n_o_points.item()} points (> {MAX_DENSE_PC_POINTS})')
+                continue
+
             ids = ids.squeeze(0).to(dtype=torch.int64, device='cpu')
             ids_ini = ids.clone()
             
@@ -377,7 +382,7 @@ if __name__ == '__main__':
     parser.add_argument('--n_workers', type=int, default=1, help='number of workers for the dataloader')
     parser.add_argument('--n_sampled_p', type=int, default=8000, help='number of points per point cloud') #TODO Comparar resultats amb 2048
     parser.add_argument('--model_checkpoint', type=str,
-                        default='src/checkpoints/best_towers/0716-0955_tow_e297_iou76.7.pth',
+                        default='src/checkpoints/best_towers/0716-0955_tow_e297_iou76.pth',
                         help='models checkpoint path')
     
     parser.add_argument('--device', type=str, default='cuda', help='device to be used, cuda or cpu')
