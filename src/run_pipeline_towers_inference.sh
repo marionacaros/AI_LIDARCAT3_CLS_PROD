@@ -39,7 +39,14 @@
 # fitxers de checkpoint generats després de completar cada etapa.
 #
 # També és possible començar l'execució des d'un fitxer de text concret,
-# evitant processar els lots anteriors.
+# evitant processar els lots anteriors (variable START_BATCH_FILE), i
+# reprendre la inferència d'un lot a partir d'un bloc concret (variable
+# TILE_INDEX, dins del bucle principal).
+#
+# El número de lot (BATCH_ID) és la posició del fitxer de text dins de la
+# llista ordenada alfabèticament (el primer fitxer és el lot 1), no el número
+# que apareix al nom del fitxer. Afegir o esborrar llistes canvia la
+# numeració dels lots i, per tant, la correspondència amb els checkpoints.
 #
 #
 # CHECKPOINTING / PUNTS DE CONTROL
@@ -49,14 +56,17 @@
 #
 # Es creen dos checkpoints per a cada lot:
 #
-#   batch_X_preprocess.done
+#   batch_X_towers_preprocess.done
 #       Indica que el preprocessament del lot X s'ha completat correctament.
 #
-#   batch_X_inference.done
+#   batch_X_towers_inference.done
 #       Indica que la inferència del lot X s'ha completat correctament.
 #
-# Els checkpoints només es creen quan el script de Python corresponent
-# finalitza correctament.
+# Els checkpoints es desen a CHECKPOINT_DIR i només es creen quan el script
+# de Python corresponent finalitza correctament. Les etapes que ja tenen
+# checkpoint se salten; per repetir-ne una cal esborrar el fitxer .done.
+#
+# El temps de cada lot es registra a CHECKPOINT_DIR/pipeline_towers_times.csv.
 #
 #
 # ESTRUCTURA DELS DIRECTORIS
@@ -64,12 +74,12 @@
 # Núvols de punts preprocessats:
 #
 #   OUT_PATH/
-#       batch_1/
+#       INFER_Lv3_80x80_s14_p8k_f64-batch_1/
 #           *.pt
-#       batch_2/
+#       INFER_Lv3_80x80_s14_p8k_f64-batch_2/
 #           *.pt
 #       ...
-#       batch_14/
+#       INFER_Lv3_80x80_s14_p8k_f64-batch_N/
 #           *.pt
 #
 # Resultats de la inferència:
@@ -83,9 +93,13 @@
 #               *.las
 #               results_counts_*.csv
 #           ...
-#           batch_14/
+#           batch_N/
 #               *.las
 #               results_counts_*.csv
+#
+# Només es genera un fitxer .las per als blocs on s'han detectat objectes.
+# Si el fitxer results_counts_*.csv ja existeix, se'n crea una versió nova
+# (_v2, _v3, ...) en lloc de sobreescriure'l.
 #
 # El directori amb el nom del model es genera a partir del nom del checkpoint
 # del model, de manera que els resultats de diferents models es mantenen
@@ -101,7 +115,7 @@ set -euo pipefail
 #############################################
 
 # opció de començar des d'un fitxer concret (exemple: blocs_per_inferir_02.txt), Si és buit començarà pel primer.
-START_BATCH_FILE="blocs_per_inferir_11.txt"
+START_BATCH_FILE=""
 
 PYTHON="/home/m.caros/anaconda3/envs/prod_pytorch10/bin/python" # Torregrossa
 # PYTHON="/home/m.caros/anaconda3/envs/zarr_new/bin/python" # Espolla
@@ -114,8 +128,8 @@ IN_PATH="/mnt/lidar_BK/LAZ_L3v1_Backup"
 
 LISTS_DIR="/home/m.caros/work/AI_LIDARCAT3_CLS_PROD/doc_txt/llistes_inferencia"
 
-OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_80x80_s14_p8k_f64"
-# OUT_PATH="/mnt/OBLIQUA02_F_LIDAR/LIDAR_IA/INFER_Lv3_80x80_s14_p8k_f64" # batch 12 and 13 here
+# OUT_PATH="/mnt/QPcotLIDev01/LiDAR/DL_preproc/INFER_Lv3_80x80_s14_p8k_f64"
+OUT_PATH="/mnt/OBLIQUA02_F_LIDAR/LIDAR_IA/INFER_Lv3_80x80_s14_p8k_f64" # batch 12 and 13 here
 
 PREDICTION_PATH="/mnt/QPcotLIDev01/LiDAR/DL_predictions/INFER_LIDARCAT/torres_linies_molins"
 
@@ -285,13 +299,28 @@ for ((i=START_INDEX; i<N_BATCHES; i++)); do
     PREPROCESS_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_preprocess.done"
     INFERENCE_CHECKPOINT="${CHECKPOINT_DIR}/batch_${BATCH_ID}_towers_inference.done"
 
+    # Índex del primer bloc (tile) del lot a partir del qual s'executa la
+    # inferència. Per defecte (0) s'infereixen tots els blocs del lot.
     TILE_INDEX=0
 
-    if [ "${BATCH_ID}" -eq 11 ]; then
-        TILE_INDEX=2159
-    else
-        TILE_INDEX=0
-    fi
+    # REPRENDRE LA INFERÈNCIA DES D'UN BLOC CONCRET (opcional)
+    # Si la inferència d'un lot s'ha interromput a mitges, descomenteu el bloc
+    # següent per no tornar a inferir els blocs que ja estan fets:
+    #   - Substituïu 11 pel número del lot (BATCH_ID) que cal reprendre.
+    #   - Substituïu 2159 per l'índex del bloc des del qual cal continuar.
+    # Els blocs del lot s'ordenen alfabèticament i TILE_INDEX es passa a
+    # l'script d'inferència com a --start_tile_index. Durant la inferència es
+    # mostra "<bloc> i/n_tiles" per a cada bloc amb deteccions; l'índex i es
+    # compta des del TILE_INDEX inicial, per tant el nou valor és el TILE_INDEX
+    # anterior + l'índex i de l'últim bloc mostrat.
+    # La resta de lots continuen començant pel primer bloc (TILE_INDEX=0).
+    # Un cop acabat el lot, torneu a comentar el bloc.
+    #
+    # if [ "${BATCH_ID}" -eq 11 ]; then
+    #     TILE_INDEX=2159
+    # else
+    #     TILE_INDEX=0
+    # fi
 
     #########################################
     # COMPROVAR ESPAI ABANS DEL PREPROCESSAMENT

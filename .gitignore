@@ -1,4 +1,3 @@
-wandb/
 src/runs/
 src/results/test_metrics/
 src/checkpoints/all_towers/
@@ -9,3 +8,9 @@ notebooks/figures_notebooks/
 notebooks/ignore/
 src/results/vehicles/plots/
 src/results/towers/plots/
+src/run*.sh
+src/checkpoints_pipeline/
+docs/
+data_proc/out_csv/
+
+

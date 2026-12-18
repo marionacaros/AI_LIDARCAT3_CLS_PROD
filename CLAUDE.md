@@ -36,11 +36,11 @@ python src/infer_vehicles_vectorized.py --in_path <dir of .pt> --output_dir <dir
 python src/compute_metrics_from_cm.py
 ```
 
-Argparse defaults are edited in place and point at the author's mounts (`/mnt/QPcotLIDev01/...`, `/mnt/lidar_BK/...`, `/dades/LIDAR/...`); read the `__main__` block before running. The `*_template.sh` pipeline scripts are the same logic with the environment-specific variables left empty.
+Argparse defaults are edited in place and point at the author's mounts (`/mnt/QPcotLIDev01/...`, `/mnt/lidar_BK/...`, `/dades/LIDAR/...`); read the `__main__` block before running. `src/templates/run_pipeline_*_inference_template.sh` are portable versions of the pipeline scripts: fill in the empty variables and run them from any directory (they `cd` to the repo root). Unlike the main scripts, they validate paths up front, default `CHECKPOINT_DIR` to `OUT_PATH/checkpoints_pipeline`, and include the model name in the inference `.done` marker.
 
 Note the resume flag differs between training scripts: towers uses `--model_checkpoint` (it also declares an unused `--checkpoint`), vehicles uses `--checkpoint`.
 
-Training logs to Weights & Biases (projects `lidarcat3-towers`, `lidarcat3-vehicles`); the TensorBoard writers are commented out. Checkpoints are written to `src/checkpoints/all_towers` / `all_vehicles` (gitignored) both on best validation loss and on best validation IoU of the target class (`<name>_bestIouVal`); models chosen for production are kept under `src/checkpoints/best_towers` / `best_vehicles`. A checkpoint is a dict with `model`, `optimizer`, `weights`, `batch_size`, `lr`, `number_of_points`, `epoch`.
+Training logs loss, accuracy (vehicles), per-class IoU, learning rate and the hyperparameters (as text) to TensorBoard, with one writer for train and one for val under `src/runs/{towers,vehicles}/<NAME>_{train,val}`; view with `tensorboard --logdir src/runs/towers`. Validation figures from `plot_pc_tensorboard` go both to TensorBoard and to `src/runs/figures/<NAME>/`. Checkpoints are written to `src/checkpoints/all_towers` / `all_vehicles` (gitignored) both on best validation loss and on best validation IoU of the target class (`<name>_bestIouVal`); models chosen for production are kept under `src/checkpoints/best_towers` / `best_vehicles`. A checkpoint is a dict with `model`, `optimizer`, `weights`, `batch_size`, `lr`, `number_of_points`, `epoch`.
 
 ## Batch pipeline scripts
 
@@ -60,7 +60,7 @@ Both preprocessors read LAS/LAZ tiles that must carry a `Distance` extra dimensi
 - Point id is the index within the filtered tile; inference uses it to merge predictions from overlapping windows. Use `--store_double` for inference data so real coordinates survive (the datasets cast to float32 only after copying raw xyz).
 - Filenames are `<prefix>_<DATASET>_<tile>_w<i>.pt`. The prefix encodes content (`tower_`, `lines_`, `windturbine_`, `vehicle_`, else `pc_`) and the tile id is recovered downstream with `split('_')[-2]`, so dataset and tile names must not break that position.
 - Towers: windows need ≥ `n_points` (8000) points and max HAG > 5 m; ground is dropped when enough non-ground points remain (`utils.utils.preprocessing`).
-- Vehicles: ground is thinned to 70 % and points above 7 m to 30 % before windowing; a window is kept only if it overlaps the urban mask GeoTIFF (path hard-coded in `proc_vehicles.py`, bypass with `--no_urban_mask`), has ≥ 1200 points and some ground or bridge points; sparse windows are padded with duplicated ground points up to 4096.
+- Vehicles: ground is thinned to 70 % and points above 7 m to 30 % before windowing; a window is kept only if it overlaps the urban mask GeoTIFF (`--urban_mask_path`, default on the author's mount; bypass with `--no_urban_mask`), has ≥ 1200 points and some ground or bridge points; sparse windows are padded with duplicated ground points up to 4096.
 
 `src/datasets.py` turns these into model inputs. `N_CLASSES = 5` in `src/config.py` is shared by both models, but the class meanings and the input channels differ:
 
@@ -91,4 +91,4 @@ Both write one LAS (v1.4) per tile containing only detected object points, plus 
 - Towers train on 4096 points sampled per window in the dataset, while tower inference samples 8000 (`--n_sampled_p`, `N_POINTS` in the pipeline script); vehicles use 4096 for both.
 - Rotation and colour dropout are applied in different places: inside `PointCloudTransform` in the dataset for towers (which also transposes to `[C, N]`), and inside `train_loop` for vehicles.
 - Model names are derived from checkpoint filenames with `.split(':')[0].split('.')[0]`, so a dot inside the name (e.g. `iou76.7`) truncates it.
-- `.gitignore` excludes `wandb/`, `src/runs/`, the `all_*` checkpoint dirs and result plots. The README mentions a root `requirements.txt` that is not present in the repo.
+- `.gitignore` excludes `src/runs/`, the `all_*` checkpoint dirs and result plots.

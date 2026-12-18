@@ -47,25 +47,26 @@ print(f'paths_towers: {len(paths_towers)}')
 print(f'paths_lines: {len(paths_lines)}')
 print(f'paths_wind: {len(paths_wind)}')
 print(f'paths_pc: {len(paths_pc)}')
+paths_pc_all = paths_pc  # all pc windows, kept for test_all_files.txt
 paths_pc = paths_pc[:int(len(paths_pc)*0.4)]
 print(f'paths_pc after reduction: {len(paths_pc)}')
 
 paths_all = paths_towers + paths_lines + paths_wind + paths_pc
 
-if augm>0:
-    for i in range(augm):
-        train_paths = train_paths + paths_towers
-        train_paths = train_paths + paths_lines
-        train_paths = train_paths + paths_wind 
-    train_paths = train_paths + paths_pc
-    print(f'files after augmentation and pc reduction: {len(train_paths)}')
+# windows with objects are repeated augm times (at least once)
+for i in range(max(augm, 1)):
+    train_paths = train_paths + paths_towers
+    train_paths = train_paths + paths_lines
+    train_paths = train_paths + paths_wind 
+train_paths = train_paths + paths_pc
+print(f'files after augmentation and pc reduction: {len(train_paths)}')
 
 len_all = len(train_paths)
 
 print('Ratios:')
-print(f'paths_towers: {round(len(paths_towers * augm)/len_all *100,2)}%')
-print(f'paths_lines: {round(len(paths_lines * augm)/len_all *100,2)}%')
-print(f'paths_wind: {round(len(paths_wind * augm)/len_all *100,2)}%')
+print(f'paths_towers: {round(len(paths_towers * max(augm, 1))/len_all *100,2)}%')
+print(f'paths_lines: {round(len(paths_lines * max(augm, 1))/len_all *100,2)}%')
+print(f'paths_wind: {round(len(paths_wind * max(augm, 1))/len_all *100,2)}%')
 print(f'paths_pc: {round(len(paths_pc)/len_all *100,2)}%')
 
 # Dict creation with block names for each partition
@@ -103,41 +104,32 @@ for file in paths_all:
 
 
 # ------------------------------------ create textfile from dicts with names of files --------------------------------
-# Create file objects for train, val, and test text files
-train_file = open(o_path + 'train_files.txt', 'w')
-# val_file = open(o_path + 'val_files.txt', 'w')
-test_file = open(o_path + 'test_files.txt', 'w')
-
-train_count = 0
-val_count = 0
-test_count = 0
-
 with open(path_dict + '/dataset_tiles_partition_LIDARCAT3towers.json', 'r') as f:
     tiles = json.load(f)
+test_tiles = set(tiles['test'])
 
-for file in paths_all:
+
+def is_test_file(file):
     s = file.split('_')[-2]  # Extract the block name, e.g. 440650
     blockName = int(s[-6:])  # Extract just the block name from the path
-    # file_name = file.split('/')[-1]  # Extract just the filename from the path
+    return blockName in test_tiles
 
-    # if blockName in set(tiles['val']):
-        # val_file.write(file + '\n')
-        # val_count += 1
 
-    if blockName in set(tiles['test']):
-        test_file.write(file + '\n')
-        test_count += 1
+# train_files.txt: augmented windows of train tiles (val tiles are also used for training)
+# test_files.txt: windows of test tiles with the same pc reduction, used as validation during training
+# test_all_files.txt: all windows of test tiles (no pc reduction), used by src/test_towers_segmentation.py
+paths_objects = paths_towers + paths_lines + paths_wind
+train_list = [file for file in train_paths if not is_test_file(file)]
+test_list = [file for file in paths_all if is_test_file(file)]
+test_all_list = [file for file in paths_objects + paths_pc_all if is_test_file(file)]
 
-    # if blockName in set(tiles['train']):
-    else:
-        train_file.write( file + '\n')
-        train_count += 1
+for name, files_list in [('train_files.txt', train_list),
+                         ('test_files.txt', test_list),
+                         ('test_all_files.txt', test_all_list)]:
+    with open(o_path + name, 'w') as out_file:
+        for file in files_list:
+            out_file.write(file + '\n')
 
-# Close all the file objects
-train_file.close()
-# val_file.close()
-test_file.close()
-
-print(f'Num files in train partition: {train_count}')
-print(f'Num files in val partition: {val_count}')
-print(f'Num files in test partition: {test_count}')
+print(f'Num files in train partition: {len(train_list)}')
+print(f'Num files in test partition: {len(test_list)}')
+print(f'Num files in test_all partition: {len(test_all_list)}')

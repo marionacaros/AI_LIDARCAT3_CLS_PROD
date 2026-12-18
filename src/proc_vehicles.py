@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 from tqdm import tqdm
 import sys
 import os
@@ -102,12 +103,15 @@ def main():
     parser.add_argument('--dataset_name', type=str, help='dataset name used in output filenames',
                         default='VEHICLES')
     parser.add_argument('--no_urban_mask',  action='store_true', help='use urban mask for filtering')
+    parser.add_argument('--urban_mask_path', type=str, help='GeoTIFF urban mask (1 = urban) used to keep windows',
+                        default='/mnt/QPcotLIDev01/LiDAR/mascara_cobertes_cotxes_buffer30.tif') # mascara + buffer 30m
     
     args = parser.parse_args()
     start_time = time.time()
 
-    global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, MAX_H, STRIDE, NO_URBAN_MASK
+    global OUT_PATH, W_SIZE, MAX_Z, MAX_I, STORE_DOUBLE, DATASET_NAME, MAX_N_PTS, NUM_CPUS, MAX_H, STRIDE, NO_URBAN_MASK, URBAN_MASK_PATH
     NO_URBAN_MASK = args.no_urban_mask
+    URBAN_MASK_PATH = args.urban_mask_path
     NUM_CPUS = args.cpus
     STORE_DOUBLE = args.store_double
     DATASET_NAME = args.dataset_name
@@ -379,8 +383,7 @@ def split_pointcloud(f):
     # print_las_info(data_f, f)
     
     las_info_files = []
-    # mask_path='/mnt/QPcotLIDev01/LiDAR/mascara_cobertes_cotxes.tif'
-    mask_path='/mnt/QPcotLIDev01/LiDAR/mascara_cobertes_cotxes_buffer30.tif' # mascara + buffer 30m
+    mask_path = URBAN_MASK_PATH
 
     # check file is not empty
     if len(data_f.x) > 0:
@@ -430,7 +433,9 @@ def split_pointcloud(f):
         x_min, y_min = pc[0].min(), pc[1].min()
         x_max, y_max = pc[0].max(), pc[1].max()
 
-        with proc_utils.rasterio.open(mask_path) as src_mask:
+        # amb --no_urban_mask no s'obre la mascara (pot no existir a l'entorn)
+        mask_ctx = contextlib.nullcontext() if NO_URBAN_MASK else proc_utils.rasterio.open(mask_path)
+        with mask_ctx as src_mask:
 
             for y in range(round(y_min), round(y_max - (STRIDE-1)), STRIDE):
                 

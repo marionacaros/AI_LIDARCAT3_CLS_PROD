@@ -393,6 +393,13 @@ def save_checkpoint(name, epoch, epochs_since_improvement, model, optimizer, acc
     torch.save(state, os.path.join(checkpoint_dir, filename))
 
 
+def config_to_markdown(config):
+    """Format a hyperparameter dict as a markdown table for Tensorboard add_text."""
+    lines = ['| Parameter | Value |', '|---|---|']
+    lines += [f'| {k} | {v} |' for k, v in config.items()]
+    return '\n'.join(lines)
+
+
 
 def precision_recall_for_class(targets, preds, class_id):
     tp = np.sum((preds == class_id) & (targets == class_id))

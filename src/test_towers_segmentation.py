@@ -289,7 +289,12 @@ if __name__ == '__main__':
             f"Original argument: {path_list_files}. cwd: {os.getcwd()}"
         )
     test_files_path = os.path.join(path_list_files_abs, 'test_all_files.txt')
-    
+    if not os.path.isfile(test_files_path):
+        # older splits only have test_files.txt (pc windows reduced to 40%)
+        logging.warning(f'{test_files_path} not found, using test_files.txt instead')
+        test_files_path = os.path.join(path_list_files_abs, 'test_files.txt')
+    logging.info(f'Test files: {test_files_path}')
+
     with open(test_files_path, 'r') as f:
         test_files = f.read().splitlines()
 

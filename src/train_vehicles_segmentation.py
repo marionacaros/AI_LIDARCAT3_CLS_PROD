@@ -2,14 +2,13 @@ import argparse
 import torch
 import torch.optim as optim
 import time
-# from torch.utils.tensorboard import SummaryWriter
+from torch.utils.tensorboard import SummaryWriter
 import logging
 import datetime
 # from prettytable import PrettyTable
 import random
 import os
 import sys
-import wandb
 from tqdm import tqdm
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -47,13 +46,11 @@ def train(
 
     # Tensorboard location and model name
     now = datetime.datetime.now()
-    # location = 'src/runs/vehicles/'
+    location = 'src/runs/vehicles/'
     NAME = now.strftime("%m%d-%H%M")
-    writer_train = None
-    writer_val = None
-    # writer_train = SummaryWriter(location + NAME + '_train')
-    # writer_val = SummaryWriter(location + NAME + '_val')
-    # logging.info(f"Tensorboard runs: {writer_train.get_logdir()}")
+    writer_train = SummaryWriter(location + NAME + '_train')
+    writer_val = SummaryWriter(location + NAME + '_val')
+    logging.info(f"Tensorboard runs: {writer_train.get_logdir()}")
 
     # Resolve split list path from project root so execution does not depend on cwd.
     if os.path.isabs(path_list_files):
@@ -67,36 +64,32 @@ def train(
             f"Original argument: {path_list_files}. cwd: {os.getcwd()}"
         )
 
-    # Initialize Weights & Biases
-    wandb.init(
-        project="lidarcat3-vehicles",
-        name=NAME,
-        config={
-            # Training hyperparameters
-            "batch_size": batch_size,
-            "epochs": epochs,
-            "learning_rate": learning_rate,
-            "number_of_points": n_sampled,
-            "number_of_workers": number_of_workers,
-            "device": device,
-            "paths_list_files": path_list_files_abs,
-            "model_checkpoint": model_checkpoint,
-            # Config parameters
-            "n_classes": N_CLASSES,
-            "n_features": N_FEATURES,
-            "color_dropout": COLOR_DROPOUT,
-            "weighing_method": WEIGHING_METHOD,
-            # Optimizer settings
-            "optimizer": "Adam",
-            "optimizer_betas": (0.9, 0.999),
-            "optimizer_eps": 1e-8,
-            "optimizer_weight_decay": 1e-4,
-            # Scheduler
-            "scheduler": "CosineAnnealingLR",
-            "scheduler_T_max": epochs - 10,
-            "hag_log_alpha": HAG_LOG_ALPHA,
-        }
-    )
+    # Hyperparameters (logged to Tensorboard as text)
+    config = {
+        # Training hyperparameters
+        "batch_size": batch_size,
+        "epochs": epochs,
+        "learning_rate": learning_rate,
+        "number_of_points": n_sampled,
+        "number_of_workers": number_of_workers,
+        "device": device,
+        "paths_list_files": path_list_files_abs,
+        "model_checkpoint": model_checkpoint,
+        # Config parameters
+        "n_classes": N_CLASSES,
+        "n_features": N_FEATURES,
+        "color_dropout": COLOR_DROPOUT,
+        "weighing_method": WEIGHING_METHOD,
+        # Optimizer settings
+        "optimizer": "Adam",
+        "optimizer_betas": (0.9, 0.999),
+        "optimizer_eps": 1e-8,
+        "optimizer_weight_decay": 1e-4,
+        # Scheduler
+        "scheduler": "CosineAnnealingLR",
+        "scheduler_T_max": epochs - 10,
+        "hag_log_alpha": HAG_LOG_ALPHA,
+    }
 
     # Data
     train_files_path = os.path.join(path_list_files_abs, 'train_files.txt')
@@ -183,12 +176,13 @@ def train(
     loss_f = torch.nn.CrossEntropyLoss(weight=c_weights, reduction='mean', ignore_index=ignore_class, label_smoothing=ls)
     # loss_f = FocalLoss(gamma=2.0, weight=c_weights, ignore_index=ignore_class, reduction='mean')
 
-    wandb.config.update({
+    config.update({
         "loss_weights": c_weights.cpu().tolist(),
         "loss_function": "CrossEntropyLoss",
         "label_smoothing": ls,
         "ignore_index": ignore_class,
     })
+    writer_train.add_text('config', config_to_markdown(config))
 
 
     if model_checkpoint:
@@ -289,7 +283,7 @@ def train(
         else:
             epochs_since_improvement += 1
         if epochs_since_improvement > 200:
-            exit()
+            break
         
         # save checkpoint when val IoU vehicle is larger
         if epoch > 150 and iou['Vehicles_val'][-1] > best_iou_vehicle:
@@ -301,50 +295,28 @@ def train(
             print(f'model {name} saved at epoch {epoch} with val IoU vehicle: {best_iou_vehicle:.4f}')
 
         # Tensorboard
-        # writer_train.add_scalar('loss', np.nanmean(epoch_train_loss), epoch)
-        # writer_val.add_scalar('loss', np.nanmean(epoch_val_loss), epoch)
-        # writer_train.add_scalar('accuracy', np.nanmean(epoch_train_acc), epoch)
-        # writer_val.add_scalar('accuracy', np.nanmean(epoch_val_acc), epoch)
-        # writer_val.add_scalar('epochs_since_improvement', epochs_since_improvement, epoch)
-        # writer_val.add_scalar('learning_rate', optimizer.param_groups[0]['lr'], epoch)
-        # writer_train.add_scalar('_iou_Terreny', np.nanmean(iou['Terreny_train']), epoch)
-        # writer_val.add_scalar('_iou_Terreny', np.nanmean(iou['Terreny_val']), epoch)
-        # writer_train.add_scalar('_iou_Vehicles', np.nanmean(iou['Vehicles_train']), epoch)
-        # writer_val.add_scalar('_iou_Vehicles', np.nanmean(iou['Vehicles_val']), epoch)
-        # writer_train.add_scalar('_iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_train']), epoch)
-        # writer_val.add_scalar('_iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_val']), epoch)
-        # writer_train.add_scalar('_iou_Façanes', np.nanmean(iou['Façanes_train']), epoch)
-        # writer_val.add_scalar('_iou_Façanes', np.nanmean(iou['Façanes_val']), epoch)
-        # writer_train.add_scalar('_iou_Altres', np.nanmean(iou['Altres_train']), epoch)
-        # writer_val.add_scalar('_iou_Altres', np.nanmean(iou['Altres_val']), epoch)
-        # writer_train.flush()
-        # writer_val.flush()
-
-        # Weights & Biases logging
-        wandb.log({
-            "epoch": epoch,
-            "train/loss": np.nanmean(epoch_train_loss),
-            "val/loss": np.nanmean(epoch_val_loss),
-            "train/accuracy": np.nanmean(epoch_train_acc),
-            "val/accuracy": np.nanmean(epoch_val_acc),
-            "learning_rate": optimizer.param_groups[0]['lr'],
-            "epochs_since_improvement": epochs_since_improvement,
-            "train/iou_Terreny": np.nanmean(iou['Terreny_train']),
-            "val/iou_Terreny": np.nanmean(iou['Terreny_val']),
-            "train/iou_Vehicles": np.nanmean(iou['Vehicles_train']),
-            "val/iou_Vehicles": np.nanmean(iou['Vehicles_val']),
-            "train/iou_Edificis_damunt": np.nanmean(iou['Edificis_damunt_train']),
-            "val/iou_Edificis_damunt": np.nanmean(iou['Edificis_damunt_val']),
-            "train/iou_Façanes": np.nanmean(iou['Façanes_train']),
-            "val/iou_Façanes": np.nanmean(iou['Façanes_val']),
-            "train/iou_Altres": np.nanmean(iou['Altres_train']),
-            "val/iou_Altres": np.nanmean(iou['Altres_val']),
-        })
+        writer_train.add_scalar('loss', np.nanmean(epoch_train_loss), epoch)
+        writer_val.add_scalar('loss', np.nanmean(epoch_val_loss), epoch)
+        writer_train.add_scalar('accuracy', np.nanmean(epoch_train_acc), epoch)
+        writer_val.add_scalar('accuracy', np.nanmean(epoch_val_acc), epoch)
+        writer_val.add_scalar('learning_rate', optimizer.param_groups[0]['lr'], epoch)
+        writer_val.add_scalar('epochs_since_improvement', epochs_since_improvement, epoch)
+        writer_train.add_scalar('iou_Terreny', np.nanmean(iou['Terreny_train']), epoch)
+        writer_val.add_scalar('iou_Terreny', np.nanmean(iou['Terreny_val']), epoch)
+        writer_train.add_scalar('iou_Vehicles', np.nanmean(iou['Vehicles_train']), epoch)
+        writer_val.add_scalar('iou_Vehicles', np.nanmean(iou['Vehicles_val']), epoch)
+        writer_train.add_scalar('iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_train']), epoch)
+        writer_val.add_scalar('iou_Edificis_damunt', np.nanmean(iou['Edificis_damunt_val']), epoch)
+        writer_train.add_scalar('iou_Façanes', np.nanmean(iou['Façanes_train']), epoch)
+        writer_val.add_scalar('iou_Façanes', np.nanmean(iou['Façanes_val']), epoch)
+        writer_train.add_scalar('iou_Altres', np.nanmean(iou['Altres_train']), epoch)
+        writer_val.add_scalar('iou_Altres', np.nanmean(iou['Altres_val']), epoch)
+        writer_train.flush()
+        writer_val.flush()
 
     print("--- TOTAL TIME: %s h ---" % (round((time.time() - start_time) / 3600, 3)))
-    
-    # Finish wandb run
-    wandb.finish()
+    writer_train.close()
+    writer_val.close()
 
 
 def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=True,
@@ -412,7 +384,8 @@ def train_loop(data, optimizer, ce_loss, pointnet, w_tensorboard=None, train=Tru
                             directory='src/runs/figures',
                             labels_right=preds_plot,
                             title_left='Targets', 
-                            title_right='Predictions')
+                            title_right='Predictions',
+                            writer_tensorboard=w_tensorboard)
 
     if train:
         metrics['loss'].backward()
