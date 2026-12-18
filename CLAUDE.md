@@ -18,7 +18,7 @@ Run everything from the repo root. Python scripts add the project root to `sys.p
 ```bash
 # Full batch inference (preprocess + infer per batch list, resumable)
 bash src/run_pipeline_towers_inference.sh
-bash src/run_pipeline_vehicles_inference_espolla.sh
+bash src/run_pipeline_vehicles_inference.sh
 
 # Individual stages - towers
 python src/proc_towers_no_ground.py --in_path <LAZ dir> --file_list <txt> --out_path <dir> --store_double

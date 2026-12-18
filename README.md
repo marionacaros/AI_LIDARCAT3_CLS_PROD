@@ -1,175 +1,122 @@
 # AI_LIDARCAT3_CLS_PROD
 
-LiDAR point-cloud classification and inference pipelines for the `LIDARCAT3` project. This repository focuses on batch-based preprocessing and inference for two main use cases:
+Production pipelines for point-wise classification of ICGC `LIDARCAT3` airborne LiDAR with PointNet++. Two independent models share the same code base:
 
-- Power lines, transmission towers, and wind turbines
-- Vehicles
+| Model | Detects | Window | Notes |
+|---|---|---|---|
+| Towers | Transmission towers, power lines, wind turbines | 80 x 80 m | Multi-pass voting per window, then neighbourhood refinement |
+| Vehicles | Vehicles in urban areas | 25 x 25 m | Restricted to windows that overlap an urban mask raster |
 
-The workflows are driven by shell scripts that read batch lists of LAS files, run preprocessing, and then execute model inference with checkpoint-based resumption.
-
-This repository now also includes template shell scripts without hardcoded paths, so you can fill in your own environment values before running.
+The production workflow is batch inference driven by shell scripts: they read lists of LAS/LAZ tiles, preprocess them into model-ready windows, run the selected checkpoint and write one LAS per tile with the detected object points. Completed steps are marked so interrupted runs can be resumed.
 
 ## Repository Overview
 
-The project is organized around data preparation, inference, and experiment assets:
-
-- `src/` contains the executable scripts for preprocessing, inference, testing, and pipeline orchestration.
-- `doc_txt/llistes_inferencia/` stores the batch text files used to define each inference run.
-- `dicts/` contains dataset partition files and supporting dictionaries.
-- `notebooks/` includes exploratory notebooks and analysis utilities.
-- `train_test_files/` stores train/test splits and related metadata.
-- `utils/` contains shared helpers used across scripts.
-
-## Main Pipelines
-
-### 1. Towers, Power Lines, and Wind Turbines
-
-Entry point:
-
-- `src/run_pipeline_towers_inference.sh`
-
-What it does:
-
-- Reads batch definitions from `doc_txt/llistes_inferencia/`.
-- Preprocesses each batch with `src/proc_towers_no_ground.py`.
-- Runs inference with `src/infer_towers_votes_vectorized.py`.
-- Stores intermediate preprocessing outputs and final predictions in separate batch folders.
-- Writes batch timing information to `src/checkpoints_pipeline/pipeline_towers_times.csv`.
-
-### 2. Vehicles
-
-Entry point:
-
-- `src/run_pipeline_vehicles_inference_espolla.sh`
-
-What it does:
-
-- Reads batch definitions from `doc_txt/llistes_inferencia/`.
-- Preprocesses each batch with `src/proc_vehicles.py`.
-- Runs inference with `src/infer_vehicles_vectorized.py`.
-- Uses batch-level checkpoints to avoid repeating completed work.
-- Writes batch timing information to `src/checkpoints_pipeline/pipeline_vehicles_times.csv`.
-
-## Configurable Script Templates
-
-If you want to run the pipelines in another environment, use the template scripts and fill in the variables yourself:
-
-- `src/run_pipeline_towers_inference_template.sh`
-- `src/run_pipeline_vehicles_inference_template.sh`
-  These templates keep the pipeline logic but leave the environment-specific values empty, so you can define your own paths, Python interpreter, and checkpoints.
-
-Each template includes a configuration block with:
-
-- Repository-relative paths already filled in for the preprocessing and inference scripts, batch lists, and checkpoint folder
-- Required paths to your Python executable, input data, outputs, and model checkpoint
-- Optional batch selection through `START_BATCH_FILE`
-- Runtime parameters such as point count, window size, stride, CPU workers, and inference device
-- Short example placeholders next to each variable
-
-## How the Pipelines Work
-
-Both pipelines follow the same general flow:
-
-1. Load the batch list files from `doc_txt/llistes_inferencia/`.
-2. Preprocess the LAS tiles into model-ready point-cloud tensors.
-3. Run inference with the selected checkpoint.
-4. Save predictions and CSV summaries in model-specific output folders.
-5. Create checkpoint files so the run can be resumed safely after interruptions.
-
-## Checkpoints and Resuming
-
-The scripts use `.done` files under `src/checkpoints_pipeline/` to mark completed steps. This prevents recomputing batches that were already finished successfully.
-
-Typical checkpoint names include:
-
-- `batch_X_towers_preprocess.done`
-- `batch_X_towers_inference.done`
-- `batch_X_vehicles_preprocess.done`
-- `batch_X_vehicles_inference_1.done`
-- `batch_X_vehicles_inference_2.done`
-
-If a run is interrupted, re-running the same script will skip the steps that already have their checkpoint files.
-
-## Expected Inputs
-
-The pipelines assume batch lists are plain text files containing the LAS files to process. These lists are stored in:
-
-- `doc_txt/llistes_inferencia/`
-
-The scripts also expect access to the LiDAR source data and to the output folders defined inside each script.
+- `src/` – preprocessing, training, evaluation and inference scripts, `config.py` (classes and inference thresholds), `datasets.py` and the model definition (`models/`).
+- `src/templates/` – batch inference pipeline scripts to configure for your environment.
+- `src/checkpoints/best_towers/`, `src/checkpoints/best_vehicles/` – trained models used in production.
+- `utils/` – shared helpers (preprocessing, post-processing, metrics, plotting).
+- `data_proc/` – scripts to build train/test and inference lists and to analyse or plot point clouds.
+- `doc_txt/llistes_inferencia/` – batch lists (`blocs_per_inferir_NN.txt`) that define each inference run.
+- `train_test_files/` – train/test splits used for training and evaluation.
+- `dicts/` – dataset tile partition files.
+- `notebooks/` – exploratory and analysis notebooks.
 
 ## Requirements
 
-The project is designed to run in a Linux environment with:
-
-- Python
-- PyTorch and the project-specific dependencies listed in `requirements.txt`
-- Access to the LiDAR data directories referenced in the scripts
-- A CUDA-capable GPU for the inference steps when `DEVICE="cuda"` is used
-
-The template scripts are meant to be edited for your environment before running.
-
-## Quick Start
-
-1. Clone the repository.
-2. Create or activate the Python environment you want to use.
-3. Install the dependencies:
+- Linux
+- Python 3.10 with the dependencies in `requirements.txt` (PyTorch 2.3, laspy + lazrs, rasterio, ...)
+- A CUDA-capable GPU for training and for inference with `DEVICE="cuda"`
+- Access to the LiDAR source tiles. They must contain the `Distance` extra dimension (height above ground, in mm).
 
 ```bash
 pip install -r requirements.txt
 ```
 
-4. Review the paths and checkpoints inside the pipeline script you want to run.
-5. Launch the corresponding pipeline from the repository root.
-
-## Running the Pipelines
-
-From the repository root:
+## Batch Inference Pipelines
 
 ```bash
-bash src/run_pipeline_towers_inference.sh
-bash src/run_pipeline_vehicles_inference_espolla.sh
+bash src/templates/run_pipeline_towers_inference_template.sh
+bash src/templates/run_pipeline_vehicles_inference_template.sh
 ```
 
-Before running, review the following variables inside each script:
+| | Towers | Vehicles |
+|---|---|---|
+| Preprocessing | `src/proc_towers_no_ground.py` | `src/proc_vehicles.py` |
+| Inference | `src/infer_towers_votes_vectorized.py` | `src/infer_vehicles_vectorized.py` |
+| Default points / window / stride | 8000 / 80 m / 65.714 m | 4096 / 25 m / 20 m |
 
-- `PYTHON`
-- `START_BATCH_FILE`
-- `IN_PATH`
-- `LISTS_DIR`
-- `OUT_PATH`
-- `PREDICTION_PATH`
-- `MODEL_CHECKPOINT`
+Both pipelines follow the same flow for each batch list in `doc_txt/llistes_inferencia/` (processed in sorted order):
 
-If you use the template scripts, fill in every required variable in the configuration block at the top of the file.
+1. Check that there is enough free disk space on `OUT_PATH`, and abort below the critical threshold.
+2. Preprocess the tiles into overlapping windows saved as `.pt` tensors in `OUT_PATH/batch_<id>/`.
+3. Run inference into `PREDICTION_PATH/<model name>/batch_<id>/`.
+4. Write a `.done` marker per completed step and append the timings to `pipeline_{towers,vehicles}_times.csv` in `CHECKPOINT_DIR`.
 
-If you want to start from a specific batch list, set `START_BATCH_FILE` to the corresponding text file name. Leaving it empty or unset starts from the first batch.
+### Configuration
+
+Before running, fill in the empty variables in the configuration block at the top of the script. Each variable has a short comment and an example:
+
+- `PYTHON` – Python executable with the project dependencies
+- `IN_PATH` – directory with the source LAS/LAZ tiles
+- `OUT_PATH`, `PREDICTION_PATH` – preprocessing and prediction outputs
+- `MODEL_CHECKPOINT` – trained model, e.g. one from `src/checkpoints/best_towers/` or `best_vehicles/`
+- `CHECKPOINT_DIR` – where `.done` markers and timings are stored (defaults to `OUT_PATH/checkpoints_pipeline`)
+
+The scripts can be launched from any directory (they `cd` to the repository root) and check the required paths before starting. Runtime parameters (points per window, window size, stride, CPU workers, device, disk space thresholds, urban mask for vehicles) come with production defaults.
+
+## Checkpoints and Resuming
+
+Completed steps are marked with `.done` files in `CHECKPOINT_DIR`:
+
+- `batch_X_towers_preprocess.done`, `batch_X_towers_inference_<model name>.done`
+- `batch_X_vehicles_preprocess.done`, `batch_X_vehicles_inference_<model name>.done`
+
+Re-running a script skips every step that already has a marker. Because the inference marker includes the model name, running a different model on the same batch is not skipped. To repeat a step, delete its `.done` file. To resume an interrupted run, set `START_BATCH_FILE` (batch list to start from) and `START_TILE_INDEX` (tile within that batch).
 
 ## Output Structure
-
-The scripts create batch-organized outputs similar to the following:
 
 ```text
 OUT_PATH/
   batch_1/
-    *.pt
+    <prefix>_<DATASET>_<tile>_w<i>.pt
   batch_2/
-    *.pt
+    ...
 
 PREDICTION_PATH/
-  MODEL_NAME/
+  <model name>/
     batch_1/
-      *.las
-      results_counts_*.csv
+      <tile>.las
+      results_counts*.csv
 ```
 
-The model name is derived from the checkpoint filename so that different runs stay separated.
+- Each output LAS (v1.4) contains only the detected object points of one tile. Vehicles are written as LAS class 64.
+- `results_counts*.csv` files are versioned (`_v2`, ...) rather than overwritten.
+- The model name comes from the checkpoint filename (`name.split('.')[0]`), so avoid dots in checkpoint names (e.g. `iou76.7`).
 
-## Notes
+## Running Individual Stages
 
-- The repository is focused on batch inference workflows rather than a packaged command-line application.
-- Several paths are hardcoded for the author’s working environment, so the scripts should be reviewed before reuse elsewhere.
-- The batch timing CSV files under `src/checkpoints_pipeline/` can be used to track preprocessing and inference durations over time.
+All scripts are run from the repository root. Argparse defaults point to the author's mounts, so check the `__main__` block of each script before running it.
+
+```bash
+# Towers
+python src/proc_towers_no_ground.py --in_path <LAZ dir> --file_list <txt> --out_path <dir> --store_double
+python src/train_towers_segmentation.py --paths_list_files train_test_files/<split dir> [--model_checkpoint <pth>]
+python src/test_towers_segmentation.py --model_checkpoint <pth>
+python src/infer_towers_votes_vectorized.py --in_path <dir of .pt> --output_dir <dir> --model_checkpoint <pth>
+
+# Vehicles
+python src/proc_vehicles.py --in_path <LAZ dir> --file_list <txt> --out_path <dir> --store_double
+python src/train_vehicles_segmentation.py --paths_list_files train_test_files/<split dir> [--checkpoint <pth>]
+python src/test_vehicles_segmentation.py --model_checkpoint <pth> --batch_size 64
+python src/infer_vehicles_vectorized.py --in_path <dir of .pt> --output_dir <dir> --model_checkpoint <pth>
+
+# Precision / recall / F1 from a stored confusion matrix
+python src/compute_metrics_from_cm.py
+```
+
+- Use `--store_double` when preprocessing for inference so the real coordinates are kept in the output LAS.
+- Training logs loss, per-class IoU and learning rate to TensorBoard, and saves a checkpoint on the best validation loss and on the best validation IoU of the target class.
+- The voting and post-processing thresholds used at inference are in `src/config.py`.
 
 ## Results
 
@@ -182,7 +129,7 @@ Prediction overlay for the power lines infrastructure in a mountainous area. The
 
 ![Wind turbine prediction in map and 3D views](image/README/1790170269515.png)
 
-Example of  wind-turbines predictions shown in a 2D map view and a 3D visualization.
+Example of wind-turbine predictions shown in a 2D map view and a 3D visualization.
 
 
 ![Vehicle-related prediction overlay in urban area](image/README/1790170184575.png)
